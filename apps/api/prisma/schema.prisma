@@ -1,0 +1,271 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProjectRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_COMMENTED
+  PROJECT_MEMBER_ADDED
+}
+
+enum TaskActivityAction {
+  CREATED
+  UPDATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNEE_CHANGED
+  SUBTASK_ADDED
+  SUBTASK_TOGGLED
+  COMMENT_ADDED
+  LABELS_CHANGED
+}
+
+model User {
+  id               String          @id @default(uuid())
+  email            String          @unique
+  passwordHash     String
+  name             String
+  refreshTokenHash String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  projects         Project[]       // Projects created by this user
+  memberships      ProjectMember[] // Projects this user is a member of
+  createdTasks     Task[]          @relation("TaskCreator")
+  assignedTasks    Task[]          @relation("TaskAssignee")
+  taskAssignments  TaskAssignee[]
+  memberGroupMemberships MemberGroupMember[]
+  comments         TaskComment[]
+  uploadedAttachments CommentAttachment[]
+  taskActivities   TaskActivity[]
+  notifications    Notification[]
+}
+
+model Project {
+  id            String          @id @default(uuid())
+  name          String
+  description   String?
+  ownerId       String
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members       ProjectMember[] // Team members belonging to this project
+  memberGroups  MemberGroup[]
+  tasks         Task[]          // Tasks inside this project
+  labels        Label[]
+  activities    TaskActivity[]
+  notifications Notification[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model ProjectMember {
+  id        String      @id @default(uuid())
+  role      ProjectRole @default(MEMBER)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([userId, projectId])
+}
+
+model Task {
+  id            String         @id @default(uuid())
+  title         String
+  description   String?
+  status        TaskStatus     @default(TODO)
+  priority      TaskPriority   @default(MEDIUM)
+  dueDate       DateTime?
+  position      Float          @default(0)
+
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  creatorId     String
+  creator       User           @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  assigneeId    String?
+  assignee      User?          @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignees     TaskAssignee[]
+
+  subtasks           Subtask[]
+  comments           TaskComment[]
+  commentAttachments CommentAttachment[]
+  labels             TaskLabel[]
+  activities    TaskActivity[]
+  notifications Notification[]
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([projectId, status, position])
+}
+
+model Subtask {
+  id        String   @id @default(uuid())
+  title     String
+  completed Boolean  @default(false)
+  position  Float    @default(0)
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskComment {
+  id          String              @id @default(uuid())
+  content     String
+  taskId      String
+  task        Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  attachments CommentAttachment[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([taskId])
+}
+
+model CommentAttachment {
+  id         String      @id @default(uuid())
+  fileName   String
+  mimeType   String
+  size       Int
+  storageKey String      @unique
+  commentId  String
+  comment    TaskComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  taskId     String
+  task       Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploaderId String
+  uploader   User        @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  createdAt  DateTime    @default(now())
+
+  @@index([commentId])
+  @@index([taskId])
+}
+
+model Label {
+  id        String      @id @default(uuid())
+  name      String
+  color     String      @default("#6366f1")
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     TaskLabel[]
+  createdAt DateTime    @default(now())
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model TaskLabel {
+  taskId  String
+  labelId String
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@index([labelId])
+}
+
+model TaskActivity {
+  id        String             @id @default(uuid())
+  action    TaskActivityAction
+  details   String
+  taskId    String
+  task      Task               @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User               @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  createdAt DateTime           @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([projectId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  type      NotificationType
+  message   String
+  readAt    DateTime?
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId    String?
+  task      Task?            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+model TaskAssignee {
+  taskId     String
+  userId     String
+  assignedAt DateTime @default(now())
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+}
+
+model MemberGroup {
+  id        String              @id @default(uuid())
+  name      String
+  projectId String
+  project   Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  members   MemberGroupMember[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model MemberGroupMember {
+  groupId String
+  userId  String
+  addedAt DateTime    @default(now())
+  group   MemberGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}

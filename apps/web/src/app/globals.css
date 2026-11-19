@@ -1,0 +1,310 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Hides content visually while keeping it accessible to screen readers */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Default to static state and opt in to spin only when motion is allowed */
+.auth-spinner {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-spinner {
+    animation: auth-spin 0.8s linear infinite;
+  }
+}
+
+/* Native modal dialog scroll containment and backdrop styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+/* Subgrid card rows with same-cascade fallback for older browsers */
+.project-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: auto 1fr auto;
+  grid-template-rows: subgrid;
+}
+
+/* Accessible tab underline anchored to aria-selected without layout shift */
+.workspace-tab {
+  position: relative;
+}
+
+.workspace-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid currentColor;
+}
+
+/* Tactile drag handle: keep task text selectable and page scrollable outside the handle */
+.drag-handle {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.drag-handle:active,
+.is-dragging-task .drag-handle {
+  cursor: grabbing;
+}
+
+.is-dragging-task,
+.is-dragging-task * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* Subtle press feedback and smooth card elevation */
+.btn-interactive {
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-interactive:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.task-card {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.task-card[data-dragging="true"] {
+  transition: none;
+}
+
+/* Secondary card actions gain full emphasis on hover/focus and remain visible on touch devices */
+.task-card .task-card-actions {
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+
+.task-card:hover .task-card-actions,
+.task-card:focus-within .task-card-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .task-card .task-card-actions {
+    opacity: 1;
+  }
+}
+
+/* View Transitions for smooth cross-column card movement without blocking pointer input */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+.task-card-vt {
+  view-transition-class: task-card;
+}
+
+::view-transition-group(.task-card) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-interactive,
+  .task-card,
+  .task-card .task-card-actions {
+    transition: none;
+  }
+
+  .btn-interactive:active:not(:disabled) {
+    transform: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Task Detail Drawer top-layer slide-over animation (animate-to-from-top-layer) */
+dialog.task-drawer {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.task-drawer {
+    transform: translateX(100%);
+  }
+}
+
+dialog.task-drawer[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateX(0);
+
+    @starting-style {
+      transform: translateX(100%);
+    }
+  }
+}
+
+dialog.task-drawer::backdrop {
+  background-color: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.task-drawer[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+
+  @starting-style {
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.task-drawer,
+  dialog.task-drawer::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Responsive sortable data table */
+.sortable-table-wrapper {
+  container-type: inline-size;
+  max-inline-size: 100%;
+  max-block-size: min(44rem, 75dvh);
+}
+
+.sortable-table-wrapper table {
+  width: 100%;
+  min-inline-size: 46rem;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.sortable-table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.sortable-table-wrapper th:has(> button) {
+  padding: 0;
+}
+
+.sortable-table-wrapper th > button {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sortable-table-wrapper th .sort-icon {
+  opacity: 0.35;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.sortable-table-wrapper th:hover .sort-icon,
+.sortable-table-wrapper th:focus-within .sort-icon {
+  opacity: 0.8;
+}
+
+.sortable-table-wrapper th[aria-sort="ascending"] .sort-icon {
+  opacity: 1;
+  transform: rotate(0deg);
+}
+
+.sortable-table-wrapper th[aria-sort="descending"] .sort-icon {
+  opacity: 1;
+  transform: rotate(180deg);
+}
+
+@container (width < 42rem) {
+  .sortable-table-wrapper th > button,
+  .sortable-table-wrapper th:not(:has(> button)),
+  .sortable-table-wrapper td {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortable-table-wrapper th .sort-icon {
+    transition: none;
+  }
+}
