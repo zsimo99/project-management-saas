@@ -1,0 +1,144 @@
+# Project Management SaaS
+
+A full-stack multi-user project management application built with **NestJS**, **Prisma 7**, **PostgreSQL**, **S3-compatible object storage**, and **Next.js 16** (App Router, React 19, Tailwind CSS 4).
+
+Designed with clean layered backend architecture (`Controller → Service → Repository → PrismaService`), `HttpOnly` cookie authentication with refresh-token rotation, project-scoped role-based access control (RBAC), real-time Server-Sent Events (SSE), and direct-to-S3 presigned file/image uploads.
+
+---
+
+## Features
+
+### Workspace, Kanban & Planning
+- **Kanban Board & Sortable List View**: Drag and drop tasks across status columns (`TODO`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`) and reorder within columns using persistent fractional positioning, or switch to an accessible sortable table view.
+- **Task Detail Slide-Over Drawer**: Click any task or **Edit** to manage title, description, status, priority, due date, labels, assignees, checklists, comments, and activity directly inside the side drawer.
+- **Multi-Assignees & Member Groups**: Assign multiple teammates to a task or create reusable **Member Groups** (e.g. *Frontend*, *Backend*) in the Team tab for one-click group assignment.
+- **Subtasks, Labels & Activity Timeline**: Track checklist completion progress on task cards, filter by priority, assignee, label, or keyword search, and paginate task/workspace activity **10 items at a time**.
+- **Personal Dashboard (`/dashboard`)**: View cross-project KPIs (assigned tasks, overdue, due soon, completion rate), status/priority distribution bars, filterable **My Tasks**, and a paginated **Recent Activity** feed.
+- **Global Search Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any accessible project or task from anywhere in the app.
+
+### Real-Time Collaboration & Media
+- **Live Board Sync & Presence (SSE)**: Collaborators viewing the same project see active viewer presence pills and receive live board updates via `GET /projects/:projectId/events` without refreshing.
+- **In-App Notifications**: Live notification stream (`GET /notifications/stream`) and header bell for task assignments, comments, and project invitations with read / mark-all-read support.
+- **S3 Comment Attachments**: Upload images (with clipboard paste `Ctrl+V` and inline previews) and documents directly to S3-compatible storage (`pgsty/silo` / MinIO locally, AWS S3 / Cloudflare R2 in production) via short-lived presigned PUT/GET URLs.
+
+### Security & Access Control
+- **Cookie-Based JWT Auth & Token Rotation**: Short-lived access tokens + hashed `HttpOnly` refresh tokens (`SameSite=Lax`) rotated on `/auth/refresh` and revoked on `/auth/logout`.
+- **Granular Project RBAC**:
+
+| Permission | `OWNER` | `ADMIN` | `MEMBER` | `VIEWER` |
+| :--- | :---: | :---: | :---: | :---: |
+| View project, tasks & activity | ✅ | ✅ | ✅ | ✅ |
+| Create, update, move & delete tasks | ✅ | ✅ | ✅ | ❌ |
+| Manage labels, subtasks & groups | ✅ | ✅ | ✅ | ❌ |
+| Post comments & upload attachments | ✅ | ✅ | ✅ | ❌ |
+| Manage project members & roles | ✅ | ✅ | ❌ | ❌ |
+| Update project settings | ✅ | ✅ | ❌ | ❌ |
+| Delete project | ✅ | ❌ | ❌ | ❌ |
+
+---
+
+## Tech Stack
+
+- **Monorepo**: npm workspaces (`apps/api`, `apps/web`)
+- **Backend (`apps/api`)**: NestJS 12, TypeScript, Prisma ORM 7 (`@prisma/adapter-pg`), PostgreSQL 17, `bcrypt`, `@nestjs/jwt`, `class-validator`, `@aws-sdk/client-s3`, RxJS SSE, Vitest + Supertest
+- **Frontend (`apps/web`)**: Next.js 16 (Turbopack), React 19, TypeScript, Tailwind CSS 4, Zustand 5, `temporal-polyfill`
+- **Infrastructure (`docker-compose.yml`)**: PostgreSQL 17 + `pgsty/silo` (S3-compatible object storage & console)
+
+---
+
+## Architecture
+
+```text
+apps/
+├── api/                         # NestJS API (port 4000)
+│   ├── prisma/                  # Prisma 7 schema & migrations
+│   ├── test/                    # Supertest E2E suites against PostgreSQL
+│   └── src/
+│       ├── auth/                # Register, login, HttpOnly cookie rotation, AuthGuard
+│       ├── users/               # User persistence
+│       ├── projects/            # Projects, members, ProjectPermissionsGuard & RBAC
+│       ├── groups/              # Project Member Groups CRUD
+│       ├── tasks/               # Tasks, subtasks, comments, attachments, activity log
+│       ├── labels/              # Project labels CRUD
+│       ├── notifications/       # Notification inbox + SSE stream
+│       ├── dashboard/           # /dashboard aggregation & /search
+│       ├── realtime/            # Global SSE project presence & board events
+│       ├── storage/             # Presigned S3 upload/download/delete service
+│       └── prisma/              # PrismaService (pg adapter)
+└── web/                         # Next.js 16 Frontend (port 3000)
+    └── src/
+        ├── app/                 # App Router pages (/, /login, /register, /projects, /projects/[id], /dashboard)
+        ├── components/          # Kanban board, sortable list, detail drawer, Cmd+K palette, bell
+        ├── lib/                 # Typed API client (with 401 refresh lock), Temporal date helpers, RBAC
+        └── store/               # Zustand auth store
+```
+
+---
+
+## Local Setup
+
+### Prerequisites
+- **Node.js** 24+ and **npm**
+- **Docker** & **Docker Compose**
+
+### 1. Install dependencies
+```bash
+npm install
+```
+
+### 2. Start PostgreSQL & S3 Storage
+```bash
+docker compose up -d
+```
+- PostgreSQL runs on `localhost:5432` (`project_management`)
+- S3 API runs on `localhost:9000` and Web Console on `http://localhost:9001` (`minioadmin` / `minioadmin`)
+
+### 3. Configure Environment Variables
+Copy the backend example env file and adjust secrets if needed:
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+Optionally set `apps/web/.env.local` if your API runs on a non-default URL (defaults to `http://localhost:4000`):
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000
+```
+
+### 4. Run Database Migrations
+```bash
+cd apps/api
+npx prisma migrate dev --config ./prisma7.config.ts
+cd ../..
+```
+
+### 5. Run Development Servers
+In two terminals from the repository root:
+```bash
+npm run dev:api
+```
+```bash
+npm run dev:web
+```
+Open **`http://localhost:3000`**.
+
+---
+
+## Verification & Tests
+
+Run backend linting, unit tests, PostgreSQL E2E tests, and build:
+```bash
+cd apps/api
+npx tsc --noEmit
+npm run lint
+npm run test
+npm run test:e2e
+npm run build
+```
+
+Run frontend typecheck, linting, and production build:
+```bash
+cd apps/web
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
