@@ -13,8 +13,8 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 | ![Dashboard with KPIs, status and priority breakdowns, my tasks and recent activity](docs/screenshots/dashboard.png) | ![Task drawer with status, priority, due date, assignees and member groups](docs/screenshots/task-drawer.png) |
 | **Sortable list view** | **Global search (`Ctrl+K`)** |
 | ![Sortable table view of project tasks](docs/screenshots/list.png) | ![Command palette searching projects and tasks](docs/screenshots/command-palette.png) |
-| **Live notifications** | |
-| ![Notification inbox with unread comments and assignments](docs/screenshots/notifications.png) | |
+| **Comments with S3 file & image attachments** | **Live notifications** |
+| ![Comment thread with an inline image preview, a PDF download and two files staged for upload](docs/screenshots/comments.png) | ![Notification inbox with unread comments and assignments](docs/screenshots/notifications.png) |
 
 ---
 
@@ -128,7 +128,7 @@ cd apps/api
 npx prisma db seed --config ./prisma7.config.ts
 cd ../..
 ```
-This creates a demo workspace with 3 projects, 6 teammates, labels, member groups, 21 tasks with subtasks and comments, activity history and notifications. Dates are relative to when you run it, so overdue and due-soon tasks always look current. The demo user is an **Owner**, **Admin** and **Viewer** in different projects, so you can try each permission level.
+This creates a demo workspace with 3 projects, 6 teammates, labels, member groups, 21 tasks with subtasks, comments (including image and PDF attachments when S3 is running), activity history and notifications. Dates are relative to when you run it, so overdue and due-soon tasks always look current. The demo user is an **Owner**, **Admin** and **Viewer** in different projects, so you can try each permission level.
 
 Sign in with **`demo@example.com`** / **`demo1234`**.
 

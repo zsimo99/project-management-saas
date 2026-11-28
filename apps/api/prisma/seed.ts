@@ -11,6 +11,15 @@
  * (everything they own cascades). Other users and projects are not touched.
  */
 import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -27,6 +36,42 @@ const prisma = new PrismaClient({
 
 export const DEMO_EMAIL = 'demo@example.com';
 export const DEMO_PASSWORD = 'demo1234';
+
+// ---------------------------------------------------------------------------
+// Optional S3 storage for comment attachments (skipped when not configured)
+// ---------------------------------------------------------------------------
+const S3_BUCKET = process.env.S3_BUCKET?.trim() ?? '';
+const s3 =
+  S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+    ? new S3Client({
+        region: process.env.S3_REGION?.trim() || 'us-east-1',
+        ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT.trim() } : {}),
+        forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+        credentials: {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID,
+          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+        },
+      })
+    : null;
+let s3Ready = false;
+
+async function ensureBucket(): Promise<boolean> {
+  if (!s3) return false;
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: S3_BUCKET }));
+  } catch {
+    try {
+      await s3.send(new CreateBucketCommand({ Bucket: S3_BUCKET }));
+    } catch (err) {
+      console.warn(`S3 not reachable, skipping attachments: ${(err as Error).message}`);
+      return false;
+    }
+  }
+  return true;
+}
+
+const ASSET_TYPES: Record<string, string> = { png: 'image/png', pdf: 'application/pdf' };
+const assetPath = (name: string) => new URL(`./seed-assets/${name}`, import.meta.url);
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -60,7 +105,7 @@ interface TaskSeed {
   assignees?: Person[];
   labels?: string[];
   subtasks?: Array<[string, boolean]>;
-  comments?: Array<[Person, string, number]>; // author, text, hours ago
+  comments?: Array<[Person, string, number, string[]?]>; // author, text, hours ago, files in seed-assets/
   creator?: Person;
   createdDaysAgo?: number;
 }
@@ -161,7 +206,12 @@ const PROJECTS: ProjectSeed[] = [
           ['Dialog with focus trap', false],
         ],
         comments: [
-          ['lina', 'Figma file is updated with the final dark mode palette.', 30],
+          [
+            'lina',
+            'Figma file is updated with the final dark mode palette. Attached a preview of the tokens and the full spec.',
+            30,
+            ['design-system-preview.png', 'design-tokens-v2.pdf'],
+          ],
           ['demo', 'Thanks! Buttons and inputs are done, moving on to cards.', 6],
         ],
         createdDaysAgo: 8,
@@ -401,7 +451,19 @@ const PROJECTS: ProjectSeed[] = [
 async function main() {
   const emails = Object.values(PEOPLE).map((p) => p.email);
 
-  // Reset only the demo users (their projects, tasks etc. cascade).
+  s3Ready = await ensureBucket();
+
+  // Remove files uploaded by a previous demo seed, then reset only the demo
+  // users (their projects, tasks etc. cascade).
+  if (s3Ready) {
+    const old = await prisma.commentAttachment.findMany({
+      where: { uploader: { email: { in: emails } } },
+      select: { storageKey: true },
+    });
+    for (const { storageKey } of old) {
+      await s3!.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: storageKey })).catch(() => {});
+    }
+  }
   await prisma.user.deleteMany({ where: { email: { in: emails } } });
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -494,10 +556,30 @@ async function main() {
         const mover = assignees[0] ?? creator;
         await activity('STATUS_CHANGED', `Changed status from TODO to ${t.status}`, mover, hoursAgo(48 + position / 100));
       }
-      for (const [author, content, ago] of t.comments ?? []) {
-        await prisma.taskComment.create({
-          data: { content, taskId: task.id, authorId: users[author], createdAt: hoursAgo(ago) },
+      for (const [author, content, ago, files = []] of t.comments ?? []) {
+        const comment = await prisma.taskComment.create({
+          data: { content, taskId: task.id, authorId: users[author], createdAt: hoursAgo(ago), updatedAt: hoursAgo(ago) },
         });
+        for (const fileName of s3Ready ? files : []) {
+          const mimeType = ASSET_TYPES[fileName.split('.').pop()!];
+          const body = await readFile(assetPath(fileName));
+          const storageKey = `projects/${project.id}/tasks/${task.id}/comments/${randomUUID()}-${fileName}`;
+          await s3!.send(
+            new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, Body: body, ContentType: mimeType }),
+          );
+          await prisma.commentAttachment.create({
+            data: {
+              fileName,
+              mimeType,
+              size: (await stat(assetPath(fileName))).size,
+              storageKey,
+              commentId: comment.id,
+              taskId: task.id,
+              uploaderId: users[author],
+              createdAt: hoursAgo(ago),
+            },
+          });
+        }
         await activity('COMMENT_ADDED', 'Added a comment', author, hoursAgo(ago));
       }
 
