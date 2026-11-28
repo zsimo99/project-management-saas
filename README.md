@@ -4,6 +4,18 @@ A full-stack multi-user project management application built with **NestJS**, **
 
 Designed with clean layered backend architecture (`Controller → Service → Repository → PrismaService`), `HttpOnly` cookie authentication with refresh-token rotation, project-scoped role-based access control (RBAC), real-time Server-Sent Events (SSE), and direct-to-S3 presigned file/image uploads.
 
+![Kanban board](docs/screenshots/board.png)
+
+## Screenshots
+
+| Personal dashboard | Task detail drawer |
+| :---: | :---: |
+| ![Dashboard with KPIs, status and priority breakdowns, my tasks and recent activity](docs/screenshots/dashboard.png) | ![Task drawer with status, priority, due date, assignees and member groups](docs/screenshots/task-drawer.png) |
+| **Sortable list view** | **Global search (`Ctrl+K`)** |
+| ![Sortable table view of project tasks](docs/screenshots/list.png) | ![Command palette searching projects and tasks](docs/screenshots/command-palette.png) |
+| **Live notifications** | |
+| ![Notification inbox with unread comments and assignments](docs/screenshots/notifications.png) | |
+
 ---
 
 ## Features
@@ -110,7 +122,19 @@ npx prisma migrate dev --config ./prisma7.config.ts
 cd ../..
 ```
 
-### 5. Run Development Servers
+### 5. Load Demo Data (optional)
+```bash
+cd apps/api
+npx prisma db seed --config ./prisma7.config.ts
+cd ../..
+```
+This creates a demo workspace with 3 projects, 6 teammates, labels, member groups, 21 tasks with subtasks and comments, activity history and notifications. Dates are relative to when you run it, so overdue and due-soon tasks always look current. The demo user is an **Owner**, **Admin** and **Viewer** in different projects, so you can try each permission level.
+
+Sign in with **`demo@example.com`** / **`demo1234`**.
+
+Re-running the seed resets only the demo accounts; other users and projects are left alone.
+
+### 6. Run Development Servers
 In two terminals from the repository root:
 ```bash
 npm run dev:api
