@@ -130,7 +130,24 @@ cd ../..
 ```
 This creates a demo workspace with 3 projects, 6 teammates, labels, member groups, 21 tasks with subtasks, comments (including image and PDF attachments when S3 is running), activity history and notifications. Dates are relative to when you run it, so overdue and due-soon tasks always look current. The demo user is an **Owner**, **Admin** and **Viewer** in different projects, so you can try each permission level.
 
-Sign in with **`demo@example.com`** / **`demo1234`**.
+#### Demo accounts
+
+Every account uses the password **`demo1234`**. Sign in as different people to see how permissions change what you can do.
+
+| Name | Email | Website Redesign | Mobile App Launch | Q1 Marketing Campaign |
+| :--- | :--- | :---: | :---: | :---: |
+| **Alex Morgan** (main demo) | `demo@example.com` | Owner | Admin | Viewer |
+| Sara Chen | `sara.chen@example.com` | Admin | Owner | Member |
+| Emma Laurent | `emma.laurent@example.com` | Viewer | Member | Owner |
+| Omar Haddad | `omar.haddad@example.com` | Member | Member | — |
+| Jamal Okafor | `jamal.okafor@example.com` | Member | — | Member |
+| Lina Petrova | `lina.petrova@example.com` | Member | — | — |
+| Noah Kim | `noah.kim@example.com` | — | Member | — |
+
+Things to try:
+- Open **Q1 Marketing Campaign** as Alex: as a **Viewer** you can read everything, but editing and commenting are disabled.
+- Sign in as **Emma** in a second browser (or a private window) and open **Website Redesign** next to Alex. You'll see each other in the live presence pill, and board changes appear without refreshing.
+- As **Sara**, assign a task to Alex or comment on one of his tasks, then check Alex's notification bell.
 
 Re-running the seed resets only the demo accounts; other users and projects are left alone.
 
