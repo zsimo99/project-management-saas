@@ -21,6 +21,11 @@ export enum ProjectPermission {
   TASK_UPDATE = 'TASK_UPDATE',
   TASK_DELETE = 'TASK_DELETE',
   TASK_COMMENT = 'TASK_COMMENT',
+
+  // Chat
+  CHAT_VIEW = 'CHAT_VIEW',
+  CHAT_SEND = 'CHAT_SEND',
+  CHAT_MODERATE = 'CHAT_MODERATE',
 }
 
 /**
@@ -41,6 +46,9 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, ProjectPermission[]> = {
     ProjectPermission.TASK_UPDATE,
     ProjectPermission.TASK_DELETE,
     ProjectPermission.TASK_COMMENT,
+    ProjectPermission.CHAT_VIEW,
+    ProjectPermission.CHAT_SEND,
+    ProjectPermission.CHAT_MODERATE,
   ],
   [ProjectRole.ADMIN]: [
     ProjectPermission.PROJECT_VIEW,
@@ -55,6 +63,9 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, ProjectPermission[]> = {
     ProjectPermission.TASK_UPDATE,
     ProjectPermission.TASK_DELETE,
     ProjectPermission.TASK_COMMENT,
+    ProjectPermission.CHAT_VIEW,
+    ProjectPermission.CHAT_SEND,
+    ProjectPermission.CHAT_MODERATE,
   ],
   [ProjectRole.MEMBER]: [
     ProjectPermission.PROJECT_VIEW,
@@ -64,11 +75,14 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, ProjectPermission[]> = {
     ProjectPermission.TASK_UPDATE,
     ProjectPermission.TASK_DELETE,
     ProjectPermission.TASK_COMMENT,
+    ProjectPermission.CHAT_VIEW,
+    ProjectPermission.CHAT_SEND,
   ],
   [ProjectRole.VIEWER]: [
     ProjectPermission.PROJECT_VIEW,
     ProjectPermission.MEMBER_VIEW,
     ProjectPermission.TASK_VIEW,
+    ProjectPermission.CHAT_VIEW,
   ],
 };
 

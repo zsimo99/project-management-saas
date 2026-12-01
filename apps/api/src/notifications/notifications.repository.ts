@@ -20,6 +20,7 @@ export class NotificationsRepository {
     message: string;
     projectId?: string;
     taskId?: string;
+    conversationId?: string;
   }) {
     return this.prisma.notification.create({
       data,

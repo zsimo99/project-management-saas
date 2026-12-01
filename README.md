@@ -30,6 +30,7 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 
 ### Real-Time Collaboration & Media
 - **Live Board Sync & Presence (SSE)**: Collaborators viewing the same project see active viewer presence pills and receive live board updates via `GET /projects/:projectId/events` without refreshing.
+- **Team Chat (`/messages`)**: One inbox across every team, with project channels, member-group channels and direct messages. Live delivery, unread counts, `@mentions`, edit/delete, retry-safe sending and read-only access for viewers. Access is checked against current membership on every request, so leaving a team takes effect immediately.
 - **In-App Notifications**: Live notification stream (`GET /notifications/stream`) and header bell for task assignments, comments, and project invitations with read / mark-all-read support.
 - **S3 Comment Attachments**: Upload images (with clipboard paste `Ctrl+V` and inline previews) and documents directly to S3-compatible storage (`pgsty/silo` / MinIO locally, AWS S3 / Cloudflare R2 in production) via short-lived presigned PUT/GET URLs.
 
@@ -43,6 +44,9 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 | Create, update, move & delete tasks | ✅ | ✅ | ✅ | ❌ |
 | Manage labels, subtasks & groups | ✅ | ✅ | ✅ | ❌ |
 | Post comments & upload attachments | ✅ | ✅ | ✅ | ❌ |
+| Read project chat | ✅ | ✅ | ✅ | ✅ |
+| Send chat messages | ✅ | ✅ | ✅ | ❌ |
+| Delete other people's chat messages | ✅ | ✅ | ❌ | ❌ |
 | Manage project members & roles | ✅ | ✅ | ❌ | ❌ |
 | Update project settings | ✅ | ✅ | ❌ | ❌ |
 | Delete project | ✅ | ❌ | ❌ | ❌ |
@@ -72,6 +76,7 @@ apps/
 │       ├── groups/              # Project Member Groups CRUD
 │       ├── tasks/               # Tasks, subtasks, comments, attachments, activity log
 │       ├── labels/              # Project labels CRUD
+│       ├── chat/                # Project, group & direct conversations
 │       ├── notifications/       # Notification inbox + SSE stream
 │       ├── dashboard/           # /dashboard aggregation & /search
 │       ├── realtime/            # Global SSE project presence & board events

@@ -17,6 +17,13 @@ export class GroupsService {
     @Optional() private readonly realtimeService?: RealtimeService,
   ) {}
 
+  /** Every group has a chat channel, so its members' chat lists must reload. */
+  private refreshInboxes(members: Array<{ id: string }>): void {
+    this.realtimeService?.emitChatEvent(new Set(members.map((m) => m.id)), {
+      type: 'chat.inbox.changed',
+    });
+  }
+
   /**
    * Deduplicates member IDs and verifies every user belongs to the target project.
    */
@@ -87,6 +94,7 @@ export class GroupsService {
       actorId,
       payload: { action: 'created', group },
     });
+    this.refreshInboxes(group.members);
 
     return group;
   }
@@ -139,6 +147,8 @@ export class GroupsService {
       actorId,
       payload: { action: 'updated', group },
     });
+    // Includes people just removed, so the channel disappears for them too
+    this.refreshInboxes([...existing.members, ...group.members]);
 
     return group;
   }
@@ -159,6 +169,7 @@ export class GroupsService {
       actorId,
       payload: { action: 'deleted', groupId },
     });
+    this.refreshInboxes(existing.members);
 
     return { message: 'Group deleted successfully' };
   }

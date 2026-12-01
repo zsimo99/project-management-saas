@@ -18,6 +18,7 @@ describe('GroupsService', () => {
   let updateMock: ReturnType<typeof vi.fn>;
   let deleteMock: ReturnType<typeof vi.fn>;
   let emitProjectEventMock: ReturnType<typeof vi.fn>;
+  let emitChatEventMock: ReturnType<typeof vi.fn>;
 
   const mockGroup = {
     id: 'group-1',
@@ -37,6 +38,7 @@ describe('GroupsService', () => {
     updateMock = vi.fn().mockResolvedValue(mockGroup);
     deleteMock = vi.fn().mockResolvedValue(mockGroup);
     emitProjectEventMock = vi.fn();
+    emitChatEventMock = vi.fn();
 
     const groupsRepository = {
       findAllByProject: findAllByProjectMock,
@@ -50,9 +52,32 @@ describe('GroupsService', () => {
 
     const realtimeService = {
       emitProjectEvent: emitProjectEventMock,
+      emitChatEvent: emitChatEventMock,
     } as unknown as RealtimeService;
 
     service = new GroupsService(groupsRepository, realtimeService);
+  });
+
+  it('refreshes the chat inbox of both added and removed members', async () => {
+    const user = (id: string) => ({ id, name: id, email: `${id}@example.com` });
+    findByIdMock.mockResolvedValueOnce({
+      ...mockGroup,
+      members: [user('stays'), user('removed')],
+    });
+    findProjectMemberUserIdsMock.mockResolvedValueOnce(['stays', 'added']);
+    updateMock.mockResolvedValueOnce({
+      ...mockGroup,
+      members: [user('stays'), user('added')],
+    });
+
+    await service.update('proj-1', 'group-1', {
+      memberIds: ['stays', 'added'],
+    });
+
+    expect(emitChatEventMock).toHaveBeenCalledWith(
+      new Set(['stays', 'removed', 'added']),
+      { type: 'chat.inbox.changed' },
+    );
   });
 
   describe('findAllByProject', () => {

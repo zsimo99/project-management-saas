@@ -9,6 +9,7 @@ export interface NotifyUserInput {
   message: string;
   projectId?: string;
   taskId?: string;
+  conversationId?: string;
 }
 
 @Injectable()

@@ -12,7 +12,10 @@ export type ProjectPermission =
   | 'TASK_CREATE'
   | 'TASK_UPDATE'
   | 'TASK_DELETE'
-  | 'TASK_COMMENT';
+  | 'TASK_COMMENT'
+  | 'CHAT_VIEW'
+  | 'CHAT_SEND'
+  | 'CHAT_MODERATE';
 
 export const ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]> = {
   OWNER: [
@@ -28,6 +31,9 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]>
     'TASK_UPDATE',
     'TASK_DELETE',
     'TASK_COMMENT',
+    'CHAT_VIEW',
+    'CHAT_SEND',
+    'CHAT_MODERATE',
   ],
   ADMIN: [
     'PROJECT_VIEW',
@@ -41,6 +47,9 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]>
     'TASK_UPDATE',
     'TASK_DELETE',
     'TASK_COMMENT',
+    'CHAT_VIEW',
+    'CHAT_SEND',
+    'CHAT_MODERATE',
   ],
   MEMBER: [
     'PROJECT_VIEW',
@@ -50,8 +59,10 @@ export const ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]>
     'TASK_UPDATE',
     'TASK_DELETE',
     'TASK_COMMENT',
+    'CHAT_VIEW',
+    'CHAT_SEND',
   ],
-  VIEWER: ['PROJECT_VIEW', 'MEMBER_VIEW', 'TASK_VIEW'],
+  VIEWER: ['PROJECT_VIEW', 'MEMBER_VIEW', 'TASK_VIEW', 'CHAT_VIEW'],
 };
 
 export function hasProjectPermission(

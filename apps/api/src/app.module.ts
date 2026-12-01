@@ -12,6 +12,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { LabelsModule } from './labels/labels.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { GroupsModule } from './groups/groups.module.js';
+import { ChatModule } from './chat/chat.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { GroupsModule } from './groups/groups.module.js';
     LabelsModule,
     DashboardModule,
     GroupsModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],

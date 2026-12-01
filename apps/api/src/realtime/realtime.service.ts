@@ -55,6 +55,24 @@ export interface UserNotificationEvent {
   notification?: unknown;
 }
 
+export type UserChatEventType =
+  | 'chat.message.created'
+  | 'chat.message.updated'
+  | 'chat.read'
+  | 'chat.inbox.changed';
+
+export interface UserChatEvent {
+  type: UserChatEventType;
+  conversationId?: string;
+  message?: unknown;
+  lastReadAt?: string;
+  unreadCount?: number;
+}
+
+type UserStreamEvent =
+  | UserNotificationEvent
+  | (UserChatEvent & { timestamp: string });
+
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
 @Injectable()
@@ -67,7 +85,7 @@ export class RealtimeService implements OnModuleDestroy {
   private readonly projectViewers = new Map<string, Map<string, ViewerEntry>>();
   private readonly userNotificationSubjects = new Map<
     string,
-    Subject<UserNotificationEvent>
+    Subject<UserStreamEvent>
   >();
   private readonly userConnectionCounts = new Map<string, number>();
 
@@ -202,6 +220,17 @@ export class RealtimeService implements OnModuleDestroy {
     });
   }
 
+  /**
+   * Pushes a chat event to every connected user in the list, over the same
+   * per-user stream as notifications (one connection covers all their teams).
+   */
+  emitChatEvent(userIds: Iterable<string>, event: UserChatEvent): void {
+    const timestamp = new Date().toISOString();
+    for (const userId of userIds) {
+      this.userNotificationSubjects.get(userId)?.next({ ...event, timestamp });
+    }
+  }
+
   private getOrCreateProjectSubject(
     projectId: string,
   ): Subject<ProjectRealtimeEvent> {
@@ -282,10 +311,10 @@ export class RealtimeService implements OnModuleDestroy {
 
   private getOrCreateUserSubject(
     userId: string,
-  ): Subject<UserNotificationEvent> {
+  ): Subject<UserStreamEvent> {
     let subject = this.userNotificationSubjects.get(userId);
     if (!subject) {
-      subject = new Subject<UserNotificationEvent>();
+      subject = new Subject<UserStreamEvent>();
       this.userNotificationSubjects.set(userId, subject);
     }
     return subject;

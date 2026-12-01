@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { subscribeUserStream } from '@/lib/user-stream';
 import { useAuthStore } from '@/store/auth-store';
+import { useChatStore } from '@/store/chat-store';
 import { CommandPalette } from './command-palette';
 import { NotificationsBell } from './notifications-bell';
 import { BrandMark, SpinnerIcon } from './ui-icons';
@@ -16,6 +18,26 @@ export function AppHeader() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
+  const userId = user?.id;
+  const loadChats = useChatStore((s) => s.load);
+  const applyChatEvent = useChatStore((s) => s.applyEvent);
+  const unreadChats = useChatStore((s) =>
+    s.ownerId === userId
+      ? s.conversations.reduce((total, c) => total + c.unreadCount, 0)
+      : 0,
+  );
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+    void loadChats(userId);
+    return subscribeUserStream(userId, {
+      onEvent: (event) => applyChatEvent(event, userId),
+      onReconnect: () => void loadChats(userId),
+    });
+  }, [userId, loadChats, applyChatEvent]);
+
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -27,19 +49,20 @@ export function AppHeader() {
   };
 
   const isDashboardActive = pathname === '/dashboard';
+  const isMessagesActive = pathname === '/messages';
   const isProjectsActive =
     pathname === '/projects' || pathname.startsWith('/projects/');
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
       <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-3 sm:gap-6">
           <Link
             href="/projects"
             className="inline-flex items-center gap-2.5 rounded-lg text-base font-semibold tracking-tight text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
           >
             <BrandMark className="h-6 w-6" />
-            <span>Project Management</span>
+            <span className="sr-only sm:not-sr-only">Project Management</span>
           </Link>
 
           <nav aria-label="Primary" className="flex items-center gap-1">
@@ -64,6 +87,23 @@ export function AppHeader() {
               }`}
             >
               Projects
+            </Link>
+            <Link
+              href="/messages"
+              aria-current={isMessagesActive ? 'page' : undefined}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                isMessagesActive
+                  ? 'bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              Messages
+              {unreadChats > 0 ? (
+                <span className="min-w-5 rounded-full bg-indigo-600 px-1.5 text-center text-[11px] leading-5 font-bold text-white tabular-nums">
+                  {unreadChats > 99 ? '99+' : unreadChats}
+                  <span className="sr-only"> unread</span>
+                </span>
+              ) : null}
             </Link>
           </nav>
         </div>

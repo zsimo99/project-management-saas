@@ -2,14 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { API_BASE_URL, ApiError, notificationsApi } from '@/lib/api';
+import { ApiError, notificationsApi } from '@/lib/api';
 import { formatRelativeTime } from '@/lib/date';
-import type { NotificationItem, NotificationStreamEvent } from '@/lib/types';
+import type { NotificationItem } from '@/lib/types';
 import { dispatchOpenTaskEvent } from '@/lib/ui-helpers';
+import { subscribeUserStream } from '@/lib/user-stream';
 import { useAuthStore } from '@/store/auth-store';
 import { SpinnerIcon } from './ui-icons';
 
 function getNotificationHref(item: NotificationItem): string | null {
+  if (item.conversationId) {
+    return `/messages?c=${encodeURIComponent(item.conversationId)}`;
+  }
   if (!item.projectId) {
     return null;
   }
@@ -44,7 +48,6 @@ export function NotificationsBell() {
     }
 
     const controller = new AbortController();
-    let eventSource: EventSource | null = null;
 
     async function loadInitialNotifications() {
       setIsLoading(true);
@@ -77,43 +80,36 @@ export function NotificationsBell() {
 
     void loadInitialNotifications();
 
-    if (typeof EventSource !== 'undefined') {
-      eventSource = new EventSource(`${API_BASE_URL}/notifications/stream`, {
-        withCredentials: true,
-      });
-
-      eventSource.onmessage = (event) => {
-        try {
-          const parsed = JSON.parse(event.data) as NotificationStreamEvent;
-          if (parsed.type === 'notification.created' && parsed.notification) {
-            const incoming = parsed.notification;
-            setNotificationsState((prev) => {
-              const exists = prev.items.some((n) => n.id === incoming.id);
-              if (exists) {
-                return {
-                  ...prev,
-                  items: prev.items.map((n) =>
-                    n.id === incoming.id ? incoming : n,
-                  ),
-                };
-              }
-              return {
-                items: [incoming, ...prev.items].slice(0, 30),
-                unreadCount: !incoming.readAt
-                  ? prev.unreadCount + 1
-                  : prev.unreadCount,
-              };
-            });
-          }
-        } catch {
-          // Ignore malformed keepalive or non-JSON frames
+    const unsubscribe = subscribeUserStream(userId, {
+      onEvent: (event) => {
+        if (event.type !== 'notification.created') {
+          return;
         }
-      };
-    }
+        const incoming = event.notification;
+        setNotificationsState((prev) => {
+          const exists = prev.items.some((n) => n.id === incoming.id);
+          if (exists) {
+            return {
+              ...prev,
+              items: prev.items.map((n) =>
+                n.id === incoming.id ? incoming : n,
+              ),
+            };
+          }
+          return {
+            items: [incoming, ...prev.items].slice(0, 30),
+            unreadCount: !incoming.readAt
+              ? prev.unreadCount + 1
+              : prev.unreadCount,
+          };
+        });
+      },
+      onReconnect: () => void loadInitialNotifications(),
+    });
 
     return () => {
       controller.abort();
-      eventSource?.close();
+      unsubscribe();
     };
   }, [userId]);
 

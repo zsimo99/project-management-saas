@@ -37,6 +37,7 @@ import {
   runWithViewTransition,
 } from '@/lib/ui-helpers';
 import { useAuthStore } from '@/store/auth-store';
+import { useChatStore } from '@/store/chat-store';
 import { RequireAuth } from '@/components/require-auth';
 import {
   ProjectTasksBoard,
@@ -50,9 +51,10 @@ import { TaskDialog } from '@/components/task-dialog';
 import { TaskDetailDrawer } from '@/components/task-detail-drawer';
 import { ProjectFormDialog } from '@/components/project-form-dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ConversationView } from '@/components/conversation-view';
 import { ErrorIcon, SpinnerIcon } from '@/components/ui-icons';
 
-type WorkspaceTab = 'tasks' | 'team';
+type WorkspaceTab = 'tasks' | 'chat' | 'team';
 
 interface ActiveTaskFilters {
   priority: TaskPriority | '';
@@ -140,9 +142,16 @@ function ProjectWorkspaceContent() {
   const [isDeleteProjectOpen, setIsDeleteProjectOpen] = useState(false);
 
   const tasksTabId = useId();
+  const chatTabId = useId();
   const teamTabId = useId();
   const tasksTabRef = useRef<HTMLButtonElement>(null);
+  const chatTabRef = useRef<HTMLButtonElement>(null);
   const teamTabRef = useRef<HTMLButtonElement>(null);
+  const projectChat = useChatStore((s) =>
+    s.conversations.find(
+      (c) => c.type === 'PROJECT' && c.project?.id === projectId,
+    ),
+  );
 
   const filterAbortRef = useRef<AbortController | null>(null);
   const searchDebounceRef = useRef<number | null>(null);
@@ -514,7 +523,7 @@ function ProjectWorkspaceContent() {
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const order: WorkspaceTab[] = ['tasks', 'team'];
+    const order: WorkspaceTab[] = ['tasks', 'chat', 'team'];
     const currentIndex = order.indexOf(activeTab);
 
     let nextIndex = -1;
@@ -534,6 +543,8 @@ function ProjectWorkspaceContent() {
       setActiveTab(nextTab);
       if (nextTab === 'tasks') {
         tasksTabRef.current?.focus();
+      } else if (nextTab === 'chat') {
+        chatTabRef.current?.focus();
       } else {
         teamTabRef.current?.focus();
       }
@@ -926,6 +937,25 @@ function ProjectWorkspaceContent() {
         </button>
 
         <button
+          ref={chatTabRef}
+          type="button"
+          role="tab"
+          id={chatTabId}
+          aria-selected={activeTab === 'chat'}
+          tabIndex={activeTab === 'chat' ? 0 : -1}
+          onClick={() => setActiveTab('chat')}
+          className={`workspace-tab min-h-11 shrink-0 cursor-pointer px-1 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'chat'
+              ? 'text-indigo-700 dark:text-indigo-400'
+              : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+            }`}
+        >
+          Chat
+          {projectChat && projectChat.unreadCount > 0
+            ? ` (${projectChat.unreadCount} unread)`
+            : ''}
+        </button>
+
+        <button
           ref={teamTabRef}
           type="button"
           role="tab"
@@ -1025,6 +1055,31 @@ function ProjectWorkspaceContent() {
             />
           )}
         </div>
+      </div>
+
+      <div
+        role="tabpanel"
+        aria-labelledby={chatTabId}
+        hidden={activeTab !== 'chat'}
+      >
+        {/* Mounted only while visible, so hidden messages are not marked as read */}
+        {activeTab === 'chat' && user ? (
+          <div className="pt-6">
+            <div className="flex h-[36rem] max-h-[75dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+              {projectChat ? (
+                <ConversationView
+                  key={projectChat.id}
+                  conversation={projectChat}
+                  currentUser={user}
+                />
+              ) : (
+                <p className="m-auto text-sm text-slate-600 dark:text-zinc-400">
+                  Loading chat...
+                </p>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div

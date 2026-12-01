@@ -18,7 +18,8 @@ export type TaskActivityAction =
 export type NotificationType =
   | 'TASK_ASSIGNED'
   | 'TASK_COMMENTED'
-  | 'PROJECT_MEMBER_ADDED';
+  | 'PROJECT_MEMBER_ADDED'
+  | 'CHAT_MENTION';
 
 export interface UserSummary {
   id: string;
@@ -178,6 +179,7 @@ export interface NotificationItem {
   userId: string;
   projectId: string | null;
   taskId: string | null;
+  conversationId: string | null;
   createdAt: string;
   project: { id: string; name: string } | null;
   task: { id: string; title: string } | null;
@@ -197,6 +199,49 @@ export type NotificationStreamEvent =
     type: 'notification.created';
     timestamp: string;
     notification: NotificationItem;
+  };
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  clientId: string;
+  content: string;
+  author: UserSummary;
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  type: 'PROJECT' | 'GROUP' | 'DIRECT';
+  title: string;
+  project: { id: string; name: string } | null;
+  groupId: string | null;
+  otherUser: UserSummary | null;
+  canSend: boolean;
+  canModerate: boolean;
+  createdAt: string;
+  lastMessage: ChatMessage | null;
+  unreadCount: number;
+}
+
+/** Everything delivered on the per-user SSE stream. */
+export type UserStreamEvent =
+  | NotificationStreamEvent
+  | { type: 'chat.inbox.changed'; timestamp: string }
+  | {
+    type: 'chat.message.created' | 'chat.message.updated';
+    timestamp: string;
+    conversationId: string;
+    message: ChatMessage;
+  }
+  | {
+    type: 'chat.read';
+    timestamp: string;
+    conversationId: string;
+    lastReadAt: string;
+    unreadCount: number;
   };
 
 export type ProjectRealtimeMutationType =

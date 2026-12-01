@@ -2,7 +2,9 @@ import type {
     AddMemberInput,
     AuthActionResponse,
     AuthUser,
+    ChatMessage,
     CommentAttachmentInput,
+    Conversation,
     CreateGroupInput,
     CreateProjectInput,
     CreateTaskInput,
@@ -26,6 +28,7 @@ import type {
     UpdateMemberRoleInput,
     UpdateProjectInput,
     UpdateTaskInput,
+    UserSummary,
 } from './types';
 
 export const API_BASE_URL =
@@ -583,6 +586,68 @@ export const notificationsApi = {
         return apiFetch<NotificationItem>(
             `/notifications/${encodeURIComponent(notificationId)}/read`,
             { method: 'PATCH' },
+        );
+    },
+};
+
+export const chatApi = {
+    listConversations(signal?: AbortSignal) {
+        return apiFetch<Conversation[]>('/chat/conversations', { signal });
+    },
+
+    listContacts(signal?: AbortSignal) {
+        return apiFetch<UserSummary[]>('/chat/contacts', { signal });
+    },
+
+    openDirect(userId: string) {
+        return apiFetch<Conversation>('/chat/direct', {
+            method: 'POST',
+            body: { userId },
+        });
+    },
+
+    listParticipants(conversationId: string, signal?: AbortSignal) {
+        return apiFetch<UserSummary[]>(
+            `/chat/conversations/${encodeURIComponent(conversationId)}/participants`,
+            { signal },
+        );
+    },
+
+    listMessages(conversationId: string, before?: string, signal?: AbortSignal) {
+        return apiFetch<{ items: ChatMessage[]; hasMore: boolean }>(
+            `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
+            { signal, params: { before } },
+        );
+    },
+
+    sendMessage(
+        conversationId: string,
+        input: { content: string; clientId: string; mentionedUserIds: string[] },
+    ) {
+        return apiFetch<ChatMessage>(
+            `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
+            { method: 'POST', body: input },
+        );
+    },
+
+    markRead(conversationId: string, messageId: string) {
+        return apiFetch<{ lastReadAt: string; unreadCount: number }>(
+            `/chat/conversations/${encodeURIComponent(conversationId)}/read`,
+            { method: 'POST', body: { messageId } },
+        );
+    },
+
+    updateMessage(messageId: string, content: string) {
+        return apiFetch<ChatMessage>(
+            `/chat/messages/${encodeURIComponent(messageId)}`,
+            { method: 'PATCH', body: { content } },
+        );
+    },
+
+    deleteMessage(messageId: string) {
+        return apiFetch<ChatMessage>(
+            `/chat/messages/${encodeURIComponent(messageId)}`,
+            { method: 'DELETE' },
         );
     },
 };

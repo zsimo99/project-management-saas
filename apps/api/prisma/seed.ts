@@ -446,8 +446,92 @@ const PROJECTS: ProjectSeed[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Chat: [author, text, hours ago]. Alex has read everything older than 4 hours.
+// ---------------------------------------------------------------------------
+type ChatSeed = Array<[Person, string, number]>;
+const ALEX_LAST_READ_HOURS = 4;
+
+const PROJECT_CHATS: Record<string, ChatSeed> = {
+  'Website Redesign': [
+    ['sara', 'Morning everyone! Design system review is at 14:00 today.', 27],
+    ['lina', 'Perfect, the dark mode palette is final now.', 26.9],
+    ['demo', 'Great work. I will have Button and Input ready for the review.', 26.5],
+    ['omar', 'Still waiting for the CRM key, the contact form is blocked until then.', 25],
+    ['sara', 'CLS on the pricing page went from 0.24 to 0.02. Nice one @Alex Morgan!', 3],
+    ['jamal', 'Hero animation now respects reduced motion too.', 1.5],
+  ],
+  'Mobile App Launch': [
+    ['sara', 'We are three days away from the App Store submission.', 22],
+    ['noah', 'The rotation crash on Android 12 is fixed and in review.', 9],
+    ['emma', 'Beta feedback is very positive so far.', 2],
+  ],
+  'Q1 Marketing Campaign': [
+    ['emma', 'First draft of the Product Hunt post is ready.', 20],
+    ['jamal', 'I can record the demo video on Thursday.', 18],
+  ],
+};
+
+const GROUP_CHATS: Record<string, ChatSeed> = {
+  'Website Redesign/Frontend': [
+    ['lina', 'Should Card use the 12px or 16px radius?', 7],
+    ['demo', '12px, so it matches the token spec.', 6.5],
+    ['jamal', 'Updating the blog cards now.', 2.5],
+  ],
+  'Website Redesign/Backend': [
+    ['omar', 'I added updatedAt to every write response.', 12],
+    ['sara', 'Thanks, that unblocks conflict handling.', 11],
+  ],
+};
+
+const DIRECT_CHATS: Array<[Person, Person, ChatSeed]> = [
+  [
+    'demo',
+    'sara',
+    [
+      ['sara', 'Do you have ten minutes before the review?', 8],
+      ['demo', 'Sure, call me whenever you are free.', 7.8],
+      ['sara', 'Could you look at the release checklist today?', 0.5],
+    ],
+  ],
+  ['demo', 'lina', [['demo', 'Can you share the Figma link again?', 30], ['lina', 'Sent it by email!', 29.5]]],
+  ['sara', 'omar', [['sara', 'I requested the CRM key, it should arrive tomorrow.', 24]]],
+];
+
+// ---------------------------------------------------------------------------
 // Seed
 // ---------------------------------------------------------------------------
+async function seedChat(
+  users: Record<Person, string>,
+  channel: {
+    type: 'PROJECT' | 'GROUP' | 'DIRECT';
+    channelKey: string;
+    projectId?: string;
+    groupId?: string;
+    userAId?: string;
+    userBId?: string;
+  },
+  messages: ChatSeed,
+  readers: Person[],
+) {
+  const conversation = await prisma.conversation.create({ data: channel });
+  await prisma.message.createMany({
+    data: messages.map(([author, content, ago]) => ({
+      conversationId: conversation.id,
+      authorId: users[author],
+      content,
+      clientId: randomUUID(),
+      createdAt: hoursAgo(ago),
+    })),
+  });
+  await prisma.conversationRead.createMany({
+    data: readers.map((person) => ({
+      conversationId: conversation.id,
+      userId: users[person],
+      lastReadAt: person === 'demo' ? hoursAgo(ALEX_LAST_READ_HOURS) : new Date(now),
+    })),
+  });
+}
+
 async function main() {
   const emails = Object.values(PEOPLE).map((p) => p.email);
 
@@ -498,14 +582,27 @@ async function main() {
     }
 
     for (const [name, members] of p.groups) {
-      await prisma.memberGroup.create({
+      const group = await prisma.memberGroup.create({
         data: {
           name,
           projectId: project.id,
           members: { create: members.map((m) => ({ userId: users[m] })) },
         },
       });
+      await seedChat(
+        users,
+        { type: 'GROUP', channelKey: `group:${group.id}`, projectId: project.id, groupId: group.id },
+        GROUP_CHATS[`${p.name}/${name}`] ?? [],
+        members,
+      );
     }
+
+    await seedChat(
+      users,
+      { type: 'PROJECT', channelKey: `project:${project.id}`, projectId: project.id },
+      PROJECT_CHATS[p.name] ?? [],
+      [p.owner, ...p.members.map(([who]) => who)],
+    );
 
     const positionInColumn: Partial<Record<TaskStatus, number>> = {};
     for (const t of p.tasks) {
@@ -625,6 +722,16 @@ async function main() {
         },
       });
     }
+  }
+
+  for (const [a, b, messages] of DIRECT_CHATS) {
+    const [userAId, userBId] = [users[a], users[b]].sort();
+    await seedChat(
+      users,
+      { type: 'DIRECT', channelKey: `direct:${userAId}:${userBId}`, userAId, userBId },
+      messages,
+      [a, b],
+    );
   }
 
   const counts = await Promise.all([
