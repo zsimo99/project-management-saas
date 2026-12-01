@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConversationType, Prisma } from '../generated/prisma/client.js';
+import type { AttachmentInput } from '../storage/attachment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const USER_SELECT = { id: true, name: true, email: true } as const;
@@ -11,7 +12,10 @@ const CONVERSATION_INCLUDE = {
   userB: { select: USER_SELECT },
 } as const;
 
-const MESSAGE_INCLUDE = { author: { select: USER_SELECT } } as const;
+const MESSAGE_INCLUDE = {
+  author: { select: USER_SELECT },
+  attachments: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+} satisfies Prisma.MessageInclude;
 
 export type ConversationRecord = Prisma.ConversationGetPayload<{
   include: typeof CONVERSATION_INCLUDE;
@@ -205,6 +209,13 @@ export class ChatRepository {
     });
   }
 
+  async findAttachment(id: string) {
+    return this.prisma.messageAttachment.findUnique({
+      where: { id },
+      include: { message: { select: { conversationId: true } } },
+    });
+  }
+
   async findMessageByClientId(authorId: string, clientId: string) {
     return this.prisma.message.findUnique({
       where: { authorId_clientId: { authorId, clientId } },
@@ -239,17 +250,41 @@ export class ChatRepository {
     authorId: string;
     content: string;
     clientId: string;
+    attachments: AttachmentInput[];
   }) {
-    return this.prisma.message.create({ data, include: MESSAGE_INCLUDE });
+    const { attachments, ...message } = data;
+    const now = Date.now();
+    return this.prisma.message.create({
+      data: {
+        ...message,
+        attachments: {
+          create: attachments.map(
+            ({ fileName, mimeType, size, storageKey }, index) => ({
+              fileName,
+              mimeType,
+              size,
+              storageKey,
+              // Rows created together share a timestamp, so keep the sender's order
+              createdAt: new Date(now + index),
+            }),
+          ),
+        },
+      },
+      include: MESSAGE_INCLUDE,
+    });
   }
 
   async updateMessage(
     id: string,
-    data: { content?: string; editedAt?: Date; deletedAt?: Date },
+    data: { content: string; editedAt?: Date; deletedAt?: Date },
   ) {
     return this.prisma.message.update({
       where: { id },
-      data,
+      data: {
+        ...data,
+        // Deleting a message also removes its files
+        ...(data.deletedAt && { attachments: { deleteMany: {} } }),
+      },
       include: MESSAGE_INCLUDE,
     });
   }

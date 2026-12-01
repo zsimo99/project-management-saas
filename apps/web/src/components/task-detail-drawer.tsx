@@ -53,43 +53,20 @@ import {
   LABEL_COLOR_PRESETS,
   resolveTaskAssignees,
 } from '@/lib/ui-helpers';
+import {
+  ALLOWED_MIME_TYPES,
+  FILE_ACCEPT,
+  formatFileSize,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS,
+} from '@/lib/attachments';
 import { AssigneePicker } from './assignee-picker';
 import { ErrorIcon, SpinnerIcon } from './ui-icons';
-
-const MAX_COMMENT_ATTACHMENTS = 5;
-const MAX_COMMENT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const COMMENT_FILE_ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/csv,application/json,application/zip,.docx,.xlsx,.pptx';
-const ALLOWED_COMMENT_MIME_TYPES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'application/pdf',
-  'text/plain',
-  'text/csv',
-  'application/json',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
 
 interface PendingCommentFile {
   id: string;
   file: File;
   previewUrl: string | null;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
 }
 
 interface TaskDetailDrawerProps {
@@ -526,10 +503,10 @@ function TaskDetailContent({
   };
 
   const addPendingFiles = (incomingFiles: File[]) => {
-    const remainingSlots = MAX_COMMENT_ATTACHMENTS - pendingFiles.length;
+    const remainingSlots = MAX_ATTACHMENTS - pendingFiles.length;
     if (remainingSlots <= 0) {
       setDrawerError(
-        `You can attach up to ${MAX_COMMENT_ATTACHMENTS} files per comment.`,
+        `You can attach up to ${MAX_ATTACHMENTS} files per comment.`,
       );
       return;
     }
@@ -542,11 +519,11 @@ function TaskDetailContent({
         validationError ??= `"${file.name}" is empty and cannot be attached.`;
         continue;
       }
-      if (file.size > MAX_COMMENT_ATTACHMENT_BYTES) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
         validationError ??= `"${file.name}" exceeds the 10 MB file size limit.`;
         continue;
       }
-      if (!ALLOWED_COMMENT_MIME_TYPES.has(file.type)) {
+      if (!ALLOWED_MIME_TYPES.has(file.type)) {
         validationError ??= `"${file.name}" has an unsupported file type.`;
         continue;
       }
@@ -555,7 +532,7 @@ function TaskDetailContent({
 
     const filesToAdd = validFiles.slice(0, remainingSlots);
     if (validFiles.length > remainingSlots) {
-      validationError ??= `You can attach up to ${MAX_COMMENT_ATTACHMENTS} files per comment.`;
+      validationError ??= `You can attach up to ${MAX_ATTACHMENTS} files per comment.`;
     }
 
     if (validationError) {
@@ -1556,7 +1533,7 @@ function TaskDetailContent({
                 ref={commentFileInputRef}
                 type="file"
                 multiple
-                accept={COMMENT_FILE_ACCEPT}
+                accept={FILE_ACCEPT}
                 onChange={handleCommentFileChange}
                 className="sr-only"
                 aria-hidden="true"
@@ -1568,7 +1545,7 @@ function TaskDetailContent({
                   type="button"
                   disabled={
                     isPostingComment ||
-                    pendingFiles.length >= MAX_COMMENT_ATTACHMENTS
+                    pendingFiles.length >= MAX_ATTACHMENTS
                   }
                   onClick={() => commentFileInputRef.current?.click()}
                   className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"

@@ -16,10 +16,7 @@ import { CreateSubtaskDto } from './dto/create-subtask.dto.js';
 import { UpdateSubtaskDto } from './dto/update-subtask.dto.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { UpdateCommentDto } from './dto/update-comment.dto.js';
-import {
-  MAX_ATTACHMENT_SIZE_BYTES,
-  PresignCommentAttachmentDto,
-} from './dto/presign-comment-attachment.dto.js';
+import { PresignCommentAttachmentDto } from './dto/presign-comment-attachment.dto.js';
 import {
   NotificationType,
   ProjectRole,
@@ -28,22 +25,11 @@ import {
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { StorageService } from '../storage/storage.service.js';
-
-const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'application/pdf',
-  'text/plain',
-  'text/csv',
-  'application/json',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
+import {
+  toSafeFileName,
+  validateAttachmentMeta,
+  verifyUploadedAttachment,
+} from '../storage/attachment-rules.js';
 
 @Injectable()
 export class TasksService {
@@ -586,19 +572,6 @@ export class TasksService {
     return { message: 'Subtask deleted successfully' };
   }
 
-  private validateAttachmentMeta(mimeType: string, size: number): void {
-    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
-      throw new BadRequestException(
-        `Unsupported attachment MIME type: ${mimeType}`,
-      );
-    }
-    if (size < 1 || size > MAX_ATTACHMENT_SIZE_BYTES) {
-      throw new BadRequestException(
-        `Attachment size must be between 1 byte and ${MAX_ATTACHMENT_SIZE_BYTES} bytes`,
-      );
-    }
-  }
-
   private async hydrateCommentAttachments<
     T extends {
       attachments?: Array<{
@@ -647,13 +620,13 @@ export class TasksService {
     dto: PresignCommentAttachmentDto,
   ) {
     await this.findOne(projectId, taskId);
-    this.validateAttachmentMeta(dto.mimeType, dto.size);
+    validateAttachmentMeta(dto.mimeType, dto.size);
 
     if (!this.storageService) {
       throw new ServiceUnavailableException('S3 storage is not configured');
     }
 
-    const safeName = dto.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeName = toSafeFileName(dto.fileName);
     const key = `projects/${projectId}/tasks/${taskId}/comments/${randomUUID()}-${safeName}`;
 
     return this.storageService.createPresignedUploadUrl({
@@ -695,31 +668,7 @@ export class TasksService {
 
     const expectedPrefix = `projects/${projectId}/tasks/${taskId}/comments/`;
     for (const att of attachments) {
-      this.validateAttachmentMeta(att.mimeType, att.size);
-      if (!att.storageKey.startsWith(expectedPrefix)) {
-        throw new BadRequestException('Invalid attachment storage key');
-      }
-      if (this.storageService?.isConfigured()) {
-        const stored = await this.storageService.getObjectMetadata(
-          att.storageKey,
-        );
-        if (!stored) {
-          throw new BadRequestException(
-            `Uploaded attachment not found in storage: ${att.fileName}`,
-          );
-        }
-        // The declared size was range-checked above, so matching it also enforces the limit.
-        if (stored.size !== att.size) {
-          throw new BadRequestException(
-            `Uploaded attachment size does not match: ${att.fileName}`,
-          );
-        }
-        if (stored.contentType !== att.mimeType) {
-          throw new BadRequestException(
-            `Uploaded attachment type does not match: ${att.fileName}`,
-          );
-        }
-      }
+      await verifyUploadedAttachment(this.storageService, att, expectedPrefix);
     }
 
     const rawComment = await this.tasksRepository.createComment({

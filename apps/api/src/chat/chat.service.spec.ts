@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   ConversationType,
   NotificationType,
@@ -7,6 +11,7 @@ import {
   ProjectRole,
 } from '../generated/prisma/client.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import type { StorageService } from '../storage/storage.service.js';
 import type { RealtimeService } from '../realtime/realtime.service.js';
 import { directChannelKey, type ChatRepository } from './chat.repository.js';
 import { ChatService } from './chat.service.js';
@@ -59,6 +64,13 @@ const message = {
   createdAt: new Date(),
   editedAt: null,
   deletedAt: null as Date | null,
+  attachments: [] as Array<{
+    id: string;
+    fileName: string;
+    mimeType: string;
+    size: number;
+    storageKey: string;
+  }>,
 };
 
 describe('ChatService', () => {
@@ -75,6 +87,14 @@ describe('ChatService', () => {
     updateMessage: vi.fn(),
     markReadUpTo: vi.fn(),
     countUnread: vi.fn(),
+    findAttachment: vi.fn(),
+  };
+  const storage = {
+    isConfigured: vi.fn(),
+    getObjectMetadata: vi.fn(),
+    createPresignedUploadUrl: vi.fn(),
+    createPresignedDownloadUrl: vi.fn(),
+    deleteObject: vi.fn(),
   };
   const notifyUser = vi.fn();
   const emitChatEvent = vi.fn();
@@ -98,7 +118,15 @@ describe('ChatService', () => {
       repo as unknown as ChatRepository,
       { notifyUser } as unknown as NotificationsService,
       { emitChatEvent } as unknown as RealtimeService,
+      storage as unknown as StorageService,
     );
+    storage.isConfigured.mockReturnValue(true);
+    storage.getObjectMetadata.mockResolvedValue({
+      size: 100,
+      contentType: 'image/png',
+    });
+    storage.createPresignedDownloadUrl.mockResolvedValue('https://s3/view');
+    storage.createPresignedUploadUrl.mockResolvedValue({ uploadUrl: 'u', storageKey: 'k' });
   });
 
   describe('access', () => {
@@ -216,6 +244,79 @@ describe('ChatService', () => {
       });
       expect(result.id).toBe('msg-1');
       expect(emitChatEvent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('attachments', () => {
+    const file = {
+      fileName: 'photo.png',
+      mimeType: 'image/png',
+      size: 100,
+      storageKey: 'chat/conv-project/alice/1-photo.png',
+    };
+    const saved = { ...message, content: '', attachments: [{ ...file, id: 'att-1' }] };
+    const sendFile = (override: Partial<typeof file> = {}) =>
+      service.sendMessage('alice', 'conv-project', {
+        clientId: 'client-1',
+        attachments: [{ ...file, ...override }],
+      });
+    beforeEach(() => asRole(ProjectRole.MEMBER));
+
+    it('sends a file without text and returns a view link but not the storage key', async () => {
+      repo.createMessage.mockResolvedValue(saved);
+      const sent = await sendFile();
+      expect(sent.attachments).toEqual([
+        {
+          id: 'att-1',
+          fileName: 'photo.png',
+          mimeType: 'image/png',
+          size: 100,
+          url: 'https://s3/view',
+        },
+      ]);
+    });
+
+    it.each([
+      ["another user's upload", { storageKey: 'chat/conv-project/bob/1-photo.png' }],
+      ['a file from another conversation', { storageKey: 'chat/conv-group/alice/1-photo.png' }],
+      ['a task attachment', { storageKey: 'projects/p/tasks/t/comments/1-photo.png' }],
+      ['a type that is not allowed', { mimeType: 'text/html' }],
+      ['a size that does not match', { size: 50 }],
+    ])('rejects %s', async (_case, override) => {
+      await expect(sendFile(override)).rejects.toThrow(BadRequestException);
+      expect(repo.createMessage).not.toHaveBeenCalled();
+    });
+
+    it('rejects an empty message with no files', async () => {
+      await expect(
+        service.sendMessage('alice', 'conv-project', { clientId: 'c', content: ' ' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not give viewers an upload link', async () => {
+      asRole(ProjectRole.VIEWER);
+      await expect(
+        service.presignAttachment('alice', 'conv-project', file),
+      ).rejects.toThrow(ForbiddenException);
+      expect(storage.createPresignedUploadUrl).not.toHaveBeenCalled();
+    });
+
+    it('checks access again before refreshing a view link', async () => {
+      asRole(null);
+      repo.findAttachment.mockResolvedValue({
+        ...file,
+        message: { conversationId: 'conv-project' },
+      });
+      await expect(service.getAttachmentUrl('alice', 'att-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(storage.createPresignedDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('removes the stored files when the message is deleted', async () => {
+      repo.findMessage.mockResolvedValue(saved);
+      await service.deleteMessage('alice', 'msg-1');
+      expect(storage.deleteObject).toHaveBeenCalledWith(file.storageKey);
     });
   });
 

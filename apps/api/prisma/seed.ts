@@ -446,9 +446,9 @@ const PROJECTS: ProjectSeed[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Chat: [author, text, hours ago]. Alex has read everything older than 4 hours.
+// Chat: [author, text, hours ago, files in seed-assets/]. Alex has read everything older than 4 hours.
 // ---------------------------------------------------------------------------
-type ChatSeed = Array<[Person, string, number]>;
+type ChatSeed = Array<[Person, string, number, string[]?]>;
 const ALEX_LAST_READ_HOURS = 4;
 
 const PROJECT_CHATS: Record<string, ChatSeed> = {
@@ -473,7 +473,7 @@ const PROJECT_CHATS: Record<string, ChatSeed> = {
 
 const GROUP_CHATS: Record<string, ChatSeed> = {
   'Website Redesign/Frontend': [
-    ['lina', 'Should Card use the 12px or 16px radius?', 7],
+    ['lina', 'Should Card use the 12px or 16px radius?', 7, ['design-system-preview.png', 'design-tokens-v2.pdf']],
     ['demo', '12px, so it matches the token spec.', 6.5],
     ['jamal', 'Updating the blog cards now.', 2.5],
   ],
@@ -514,15 +514,28 @@ async function seedChat(
   readers: Person[],
 ) {
   const conversation = await prisma.conversation.create({ data: channel });
-  await prisma.message.createMany({
-    data: messages.map(([author, content, ago]) => ({
-      conversationId: conversation.id,
-      authorId: users[author],
-      content,
-      clientId: randomUUID(),
-      createdAt: hoursAgo(ago),
-    })),
-  });
+  for (const [author, content, ago, files = []] of messages) {
+    const message = await prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        authorId: users[author],
+        content,
+        clientId: randomUUID(),
+        createdAt: hoursAgo(ago),
+      },
+    });
+    for (const fileName of s3Ready ? files : []) {
+      const mimeType = ASSET_TYPES[fileName.split('.').pop()!];
+      const body = await readFile(assetPath(fileName));
+      const storageKey = `chat/${conversation.id}/${users[author]}/${randomUUID()}-${fileName}`;
+      await s3!.send(
+        new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, Body: body, ContentType: mimeType }),
+      );
+      await prisma.messageAttachment.create({
+        data: { fileName, mimeType, size: body.length, storageKey, messageId: message.id },
+      });
+    }
+  }
   await prisma.conversationRead.createMany({
     data: readers.map((person) => ({
       conversationId: conversation.id,
@@ -544,7 +557,11 @@ async function main() {
       where: { uploader: { email: { in: emails } } },
       select: { storageKey: true },
     });
-    for (const { storageKey } of old) {
+    const oldChat = await prisma.messageAttachment.findMany({
+      where: { message: { author: { email: { in: emails } } } },
+      select: { storageKey: true },
+    });
+    for (const { storageKey } of [...old, ...oldChat]) {
       await s3!.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: storageKey })).catch(() => {});
     }
   }

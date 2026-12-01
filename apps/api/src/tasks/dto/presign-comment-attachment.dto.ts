@@ -1,6 +1,5 @@
 import { IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
-
-export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+import { MAX_ATTACHMENT_SIZE_BYTES } from '../../storage/attachment-rules.js';
 
 export class PresignCommentAttachmentDto {
   @IsString()

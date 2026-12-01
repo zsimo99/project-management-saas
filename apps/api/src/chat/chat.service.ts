@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -16,6 +17,12 @@ import {
   hasPermission,
   ProjectPermission,
 } from '../projects/permissions/project-permissions.js';
+import {
+  toSafeFileName,
+  validateAttachmentMeta,
+  verifyUploadedAttachment,
+} from '../storage/attachment-rules.js';
+import { StorageService } from '../storage/storage.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import {
   ChatRepository,
@@ -26,6 +33,7 @@ import {
   type MessageRecord,
 } from './chat.repository.js';
 import { ListMessagesQueryDto } from './dto/list-messages-query.dto.js';
+import { PresignAttachmentDto } from './dto/presign-attachment.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 
 const DEFAULT_PAGE_SIZE = 30;
@@ -41,6 +49,7 @@ export class ChatService {
     private readonly chatRepository: ChatRepository,
     private readonly notificationsService: NotificationsService,
     private readonly realtimeService: RealtimeService,
+    private readonly storageService: StorageService,
   ) {}
 
   // =========================================================================
@@ -178,11 +187,46 @@ export class ChatService {
       cursor,
     );
     return {
-      items: rows
-        .slice(0, take)
-        .reverse()
-        .map((m) => this.toMessage(m)),
+      items: await Promise.all(
+        rows
+          .slice(0, take)
+          .reverse()
+          .map((m) => this.toMessageWithUrls(m)),
+      ),
       hasMore: rows.length > take,
+    };
+  }
+
+  async presignAttachment(
+    userId: string,
+    conversationId: string,
+    dto: PresignAttachmentDto,
+  ) {
+    const { access } = await this.requireAccess(userId, conversationId);
+    if (!access.canSend) {
+      throw new ForbiddenException(
+        'You do not have permission to send files here',
+      );
+    }
+    validateAttachmentMeta(dto.mimeType, dto.size);
+    return this.storageService.createPresignedUploadUrl({
+      key: `${this.attachmentPrefix(conversationId, userId)}${randomUUID()}-${toSafeFileName(dto.fileName)}`,
+      contentType: dto.mimeType,
+    });
+  }
+
+  async getAttachmentUrl(userId: string, attachmentId: string) {
+    const attachment = await this.chatRepository.findAttachment(attachmentId);
+    if (!attachment) {
+      throw new NotFoundException('File not found');
+    }
+    await this.requireAccess(userId, attachment.message.conversationId);
+    return {
+      url: await this.storageService.createPresignedDownloadUrl(
+        attachment.storageKey,
+        attachment.fileName,
+        attachment.mimeType,
+      ),
     };
   }
 
@@ -200,9 +244,18 @@ export class ChatService {
         'You do not have permission to send messages here',
       );
     }
-    const content = dto.content.trim();
-    if (!content) {
+    const content = (dto.content ?? '').trim();
+    const attachments = dto.attachments ?? [];
+    if (!content && attachments.length === 0) {
       throw new BadRequestException('Message cannot be empty');
+    }
+    const keyPrefix = this.attachmentPrefix(conversationId, userId);
+    for (const attachment of attachments) {
+      await verifyUploadedAttachment(
+        this.storageService,
+        attachment,
+        keyPrefix,
+      );
     }
 
     let created: MessageRecord;
@@ -212,6 +265,7 @@ export class ChatService {
         authorId: userId,
         content,
         clientId: dto.clientId,
+        attachments,
       });
     } catch (error: unknown) {
       // A retry of a send that already succeeded returns the original message.
@@ -224,14 +278,16 @@ export class ChatService {
           dto.clientId,
         );
         if (existing?.conversationId === conversationId) {
-          return this.toMessage(existing);
+          return this.toMessageWithUrls(existing);
         }
-        throw new ConflictException('This message ID was already used');
+        throw new ConflictException(
+          'This message or one of its files was already sent',
+        );
       }
       throw error;
     }
 
-    const message = this.toMessage(created);
+    const message = await this.toMessageWithUrls(created);
     const participants =
       await this.chatRepository.findParticipants(conversation);
     this.realtimeService.emitChatEvent(
@@ -268,7 +324,7 @@ export class ChatService {
       throw new ForbiddenException('You can only edit your own messages');
     }
     const content = rawContent.trim();
-    if (!content) {
+    if (!content && message.attachments.length === 0) {
       throw new BadRequestException('Message cannot be empty');
     }
     return this.saveAndBroadcast(conversation, messageId, {
@@ -288,10 +344,16 @@ export class ChatService {
       );
     }
     // The row stays as a placeholder, but its text is really removed.
-    return this.saveAndBroadcast(conversation, messageId, {
+    const deleted = await this.saveAndBroadcast(conversation, messageId, {
       content: '',
       deletedAt: new Date(),
     });
+    await Promise.all(
+      message.attachments.map((a) =>
+        this.storageService.deleteObject(a.storageKey),
+      ),
+    );
+    return deleted;
   }
 
   async markRead(userId: string, conversationId: string, messageId: string) {
@@ -406,7 +468,7 @@ export class ChatService {
     messageId: string,
     data: { content: string; editedAt?: Date; deletedAt?: Date },
   ) {
-    const message = this.toMessage(
+    const message = await this.toMessageWithUrls(
       await this.chatRepository.updateMessage(messageId, data),
     );
     const participants =
@@ -461,6 +523,29 @@ export class ChatService {
     };
   }
 
+  /** Includes the uploader, so nobody can attach a file someone else uploaded. */
+  private attachmentPrefix(conversationId: string, userId: string): string {
+    return `chat/${conversationId}/${userId}/`;
+  }
+
+  private async toMessageWithUrls(message: MessageRecord) {
+    const result = this.toMessage(message);
+    return {
+      ...result,
+      attachments: await Promise.all(
+        message.attachments.map(async (a, index) => ({
+          ...result.attachments[index],
+          url: await this.storageService.createPresignedDownloadUrl(
+            a.storageKey,
+            a.fileName,
+            a.mimeType,
+          ),
+        })),
+      ),
+    };
+  }
+
+  /** Without view links, which the inbox preview does not need. */
   private toMessage(message: MessageRecord) {
     return {
       id: message.id,
@@ -468,6 +553,13 @@ export class ChatService {
       clientId: message.clientId,
       content: message.deletedAt ? '' : message.content,
       author: message.author,
+      attachments: message.attachments.map((a) => ({
+        id: a.id,
+        fileName: a.fileName,
+        mimeType: a.mimeType,
+        size: a.size,
+        url: null as string | null,
+      })),
       createdAt: message.createdAt,
       editedAt: message.editedAt,
       deletedAt: message.deletedAt,

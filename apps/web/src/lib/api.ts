@@ -622,11 +622,32 @@ export const chatApi = {
 
     sendMessage(
         conversationId: string,
-        input: { content: string; clientId: string; mentionedUserIds: string[] },
+        input: {
+            content: string;
+            clientId: string;
+            mentionedUserIds: string[];
+            attachments: CommentAttachmentInput[];
+        },
     ) {
         return apiFetch<ChatMessage>(
             `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
             { method: 'POST', body: input },
+        );
+    },
+
+    presignAttachment(
+        conversationId: string,
+        input: PresignCommentAttachmentInput,
+    ) {
+        return apiFetch<PresignCommentAttachmentResponse>(
+            `/chat/conversations/${encodeURIComponent(conversationId)}/attachments/presign`,
+            { method: 'POST', body: input },
+        );
+    },
+
+    attachmentUrl(attachmentId: string) {
+        return apiFetch<{ url: string | null }>(
+            `/chat/attachments/${encodeURIComponent(attachmentId)}/url`,
         );
     },
 

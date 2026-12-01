@@ -30,7 +30,11 @@ function preview(conversation: Conversation, userId: string): string {
     return 'No messages yet';
   }
   const who = last.author.id === userId ? 'You' : last.author.name;
-  return last.deletedAt ? 'Message deleted' : `${who}: ${last.content}`;
+  if (last.deletedAt) {
+    return 'Message deleted';
+  }
+  const files = last.attachments.map((a) => a.fileName).join(', ');
+  return `${who}: ${last.content || `📎 ${files}`}`;
 }
 
 function ConversationRow({

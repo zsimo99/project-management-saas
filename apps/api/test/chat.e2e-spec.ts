@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { StorageService } from '../src/storage/storage.service.js';
 import { RealtimeService } from '../src/realtime/realtime.service.js';
 
 interface ConversationPayload {
@@ -240,6 +241,77 @@ describe('Chat (e2e)', () => {
     const contacts = (await owner.agent.get('/chat/contacts').expect(200))
       .body as Array<{ id: string }>;
     expect(contacts.map((c) => c.id).sort()).toEqual([member.id, viewer.id].sort());
+  });
+
+  it('shares files privately and removes them with the message', async (ctx) => {
+    const storage = app.get(StorageService);
+    const { owner, member, viewer, outsider } = users;
+    const body = Buffer.from('hello from chat');
+    const meta = { fileName: 'notes.txt', mimeType: 'text/plain', size: body.length };
+    const presign = (agent: Agent, data: object = meta) =>
+      agent.post(`/chat/conversations/${groupChat}/attachments/presign`).send(data);
+
+    await presign(outsider.agent).expect(404);
+    await viewer.agent
+      .post(`/chat/conversations/${projectChat}/attachments/presign`)
+      .send(meta)
+      .expect(403);
+    await presign(owner.agent, { ...meta, mimeType: 'text/html' }).expect(400);
+
+    // The rest needs real storage, which CI or a fresh checkout may not have
+    const reachable =
+      storage.isConfigured() &&
+      (await fetch(process.env.S3_ENDPOINT ?? '').then(() => true, () => false));
+    if (!reachable) {
+      ctx.skip();
+    }
+
+    const { uploadUrl, storageKey } = (await presign(owner.agent).expect(201)).body as {
+      uploadUrl: string;
+      storageKey: string;
+    };
+    const upload = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': meta.mimeType },
+      body,
+    });
+    expect(upload.status).toBe(200);
+
+    const attachments = [{ ...meta, storageKey }];
+    await send(member.agent, groupChat, 'stolen', { attachments }).expect(400);
+    const sent = await send(owner.agent, groupChat, '', { attachments }).expect(201);
+    await send(owner.agent, groupChat, 'reused', { attachments }).expect(409);
+    const file = sent.body.attachments[0] as { id: string; url: string };
+
+    // Files keep the order they were attached in
+    const ordered = await Promise.all(
+      ['c.txt', 'a.txt', 'b.txt'].map(async (fileName) => {
+        const target = (await presign(owner.agent, { ...meta, fileName }).expect(201))
+          .body as { uploadUrl: string; storageKey: string };
+        await fetch(target.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': meta.mimeType },
+          body,
+        });
+        return { ...meta, fileName, storageKey: target.storageKey };
+      }),
+    );
+    const several = await send(owner.agent, groupChat, '', {
+      attachments: ordered,
+    }).expect(201);
+    expect(
+      (several.body.attachments as Array<{ fileName: string }>).map((a) => a.fileName),
+    ).toEqual(['c.txt', 'a.txt', 'b.txt']);
+    await owner.agent.delete(`/chat/messages/${several.body.id as string}`).expect(200);
+    expect(await (await fetch(file.url)).text()).toBe('hello from chat');
+
+    const fresh = `/chat/attachments/${file.id}/url`;
+    await viewer.agent.get(fresh).expect(404);
+    await member.agent.get(fresh).expect(200);
+
+    await owner.agent.delete(`/chat/messages/${sent.body.id as string}`).expect(200);
+    await member.agent.get(fresh).expect(404);
+    expect(await storage.getObjectMetadata(storageKey)).toBeNull();
   });
 
   it('only lets authors edit, removes deleted text, and lets owners moderate', async () => {

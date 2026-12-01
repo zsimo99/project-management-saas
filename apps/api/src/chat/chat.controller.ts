@@ -17,6 +17,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { ChatService } from './chat.service.js';
 import { ListMessagesQueryDto } from './dto/list-messages-query.dto.js';
 import { MarkReadDto } from './dto/mark-read.dto.js';
+import { PresignAttachmentDto } from './dto/presign-attachment.dto.js';
 import { OpenDirectDto } from './dto/open-direct.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 import { UpdateMessageDto } from './dto/update-message.dto.js';
@@ -75,6 +76,25 @@ export class ChatController {
     @Body() dto: SendMessageDto,
   ) {
     return this.chatService.sendMessage(userId, id, dto);
+  }
+
+  /** POST /chat/conversations/:id/attachments/presign: a short-lived S3 upload URL. */
+  @Post('conversations/:id/attachments/presign')
+  presignAttachment(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PresignAttachmentDto,
+  ) {
+    return this.chatService.presignAttachment(userId, id, dto);
+  }
+
+  /** GET /chat/attachments/:id/url: a fresh view link, with access checked again. */
+  @Get('attachments/:id/url')
+  getAttachmentUrl(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.chatService.getAttachmentUrl(userId, id);
   }
 
   /** POST /chat/conversations/:id/read: marks everything up to a message as read. */

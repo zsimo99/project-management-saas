@@ -9,16 +9,30 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { ApiError, chatApi } from '@/lib/api';
-import type { ChatMessage, Conversation, UserSummary } from '@/lib/types';
+import { ApiError, chatApi, uploadFileToPresignedUrl } from '@/lib/api';
+import {
+  checkFiles,
+  FILE_ACCEPT,
+  formatFileSize,
+  MAX_ATTACHMENTS,
+} from '@/lib/attachments';
+import type {
+  ChatMessage,
+  CommentAttachmentInput,
+  Conversation,
+  UserSummary,
+} from '@/lib/types';
 import { getAvatarToneClass, getInitials } from '@/lib/ui-helpers';
 import { subscribeUserStream } from '@/lib/user-stream';
 import { useChatStore } from '@/store/chat-store';
 import { ConfirmDialog } from './confirm-dialog';
+import { MessageFile } from './message-file';
 import { ErrorIcon, SpinnerIcon } from './ui-icons';
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -35,10 +49,18 @@ const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
 });
 
+interface PendingFile {
+  id: string;
+  file: File;
+  /** Set once uploaded, so a retry does not upload it again. */
+  uploaded?: CommentAttachmentInput;
+}
+
 interface PendingMessage {
   clientId: string;
   content: string;
   mentionedUserIds: string[];
+  files: PendingFile[];
   failed: boolean;
   error?: string;
 }
@@ -114,6 +136,8 @@ export function ConversationView({
   const [error, setError] = useState<string | null>(null);
 
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(
@@ -123,6 +147,7 @@ export function ConversationView({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const stickToBottomRef = useRef(true);
   const restoreHeightRef = useRef<number | null>(null);
   const lastMarkedRef = useRef<string | null>(null);
@@ -220,7 +245,8 @@ export function ConversationView({
     } else if (stickToBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages, pending]);
+    // The composer grows with staged files, which shrinks the message list
+  }, [messages, pending, files.length, fileError]);
 
   // Mark as read only while the user can actually see the newest message
   const lastMessageId = messages.at(-1)?.id;
@@ -275,33 +301,81 @@ export function ConversationView({
   };
 
   const deliver = async (item: PendingMessage) => {
+    let files = item.files;
     setPending((prev) => [
       ...prev.filter((p) => p.clientId !== item.clientId),
       { ...item, failed: false, error: undefined },
     ]);
     try {
+      for (const { id, file, uploaded } of item.files) {
+        if (uploaded) {
+          continue;
+        }
+        const meta = {
+          fileName: file.name,
+          mimeType: file.type,
+          size: file.size,
+        };
+        const { uploadUrl, storageKey } = await chatApi.presignAttachment(
+          conversationId,
+          meta,
+        );
+        await uploadFileToPresignedUrl(uploadUrl, file);
+        files = files.map((f) =>
+          f.id === id ? { ...f, uploaded: { ...meta, storageKey } } : f,
+        );
+      }
       const message = await chatApi.sendMessage(conversationId, {
         content: item.content,
         clientId: item.clientId,
         mentionedUserIds: item.mentionedUserIds,
+        attachments: files.flatMap((f) => (f.uploaded ? [f.uploaded] : [])),
       });
       setMessages((prev) => mergeMessages(prev, [message]));
       setPending((prev) => prev.filter((p) => p.clientId !== item.clientId));
       noteMessage(message, userId);
     } catch (err) {
+      const fallback = files.some((f) => !f.uploaded)
+        ? 'A file could not be uploaded.'
+        : 'Not sent.';
       setPending((prev) =>
         prev.map((p) =>
           p.clientId === item.clientId
-            ? { ...p, failed: true, error: errorText(err, 'Not sent.') }
+            ? { ...p, files, failed: true, error: errorText(err, fallback) }
             : p,
         ),
       );
     }
   };
 
+  const addFiles = (incoming: File[]) => {
+    const { accepted, error: problem } = checkFiles(incoming, files.length);
+    setFileError(problem);
+    setFiles((prev) => [
+      ...prev,
+      ...accepted.map((file) => ({ id: crypto.randomUUID(), file })),
+    ]);
+  };
+
+  const handlePaste = (event: ClipboardEvent) => {
+    const pasted = Array.from(event.clipboardData.files);
+    // Office apps add a picture of copied text, where the text is what is wanted
+    if (pasted.length > 0 && !event.clipboardData.types.includes('text/plain')) {
+      event.preventDefault();
+      addFiles(pasted);
+    }
+  };
+
+  const handleDrop = (event: DragEvent) => {
+    if (conversation.canSend && event.dataTransfer.files.length > 0) {
+      event.preventDefault();
+      addFiles(Array.from(event.dataTransfer.files));
+    }
+  };
+
   const submitDraft = () => {
     const content = draft.trim();
-    if (!content) {
+    if (!content && files.length === 0) {
       return;
     }
     stickToBottomRef.current = true;
@@ -311,9 +385,12 @@ export function ConversationView({
       mentionedUserIds: participants
         .filter((p) => p.id !== userId && content.includes(`@${p.name}`))
         .map((p) => p.id),
+      files,
       failed: false,
     });
     setDraft('');
+    setFiles([]);
+    setFileError(null);
     setMentionQuery(null);
   };
 
@@ -380,7 +457,8 @@ export function ConversationView({
 
   const saveEdit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!editing?.text.trim()) {
+    const original = messages.find((m) => m.id === editing?.id);
+    if (!editing || (!editing.text.trim() && !original?.attachments.length)) {
       return;
     }
     try {
@@ -414,6 +492,12 @@ export function ConversationView({
   return (
     <section
       aria-label={`Chat: ${conversation.title}`}
+      onDragOver={(e) => {
+        if (conversation.canSend && e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+        }
+      }}
+      onDrop={handleDrop}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
       <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-zinc-800">
@@ -569,14 +653,28 @@ export function ConversationView({
                       Message deleted
                     </p>
                   ) : (
-                    <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800 dark:text-zinc-200">
-                      {renderContent(message.content, participants)}
-                      {message.editedAt ? (
-                        <span className="ml-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                          (edited)
-                        </span>
+                    <>
+                      {message.content || message.editedAt ? (
+                        <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800 dark:text-zinc-200">
+                          {renderContent(message.content, participants)}
+                          {message.editedAt ? (
+                            <span className="ml-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                              (edited)
+                            </span>
+                          ) : null}
+                        </p>
                       ) : null}
-                    </p>
+                      {message.attachments.length > 0 ? (
+                        <div className="mt-1.5 flex flex-wrap items-start gap-2">
+                          {message.attachments.map((attachment) => (
+                            <MessageFile
+                              key={attachment.id}
+                              attachment={attachment}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
+                    </>
                   )}
                 </div>
 
@@ -618,6 +716,14 @@ export function ConversationView({
               <p className="text-sm break-words whitespace-pre-wrap text-slate-500 dark:text-zinc-400">
                 {item.content}
               </p>
+              {item.files.map(({ id, file }) => (
+                <p
+                  key={id}
+                  className="truncate text-xs text-slate-600 dark:text-zinc-400"
+                >
+                  📎 {file.name}
+                </p>
+              ))}
               {item.failed ? (
                 <p
                   role="alert"
@@ -634,7 +740,9 @@ export function ConversationView({
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Sending...
+                  {item.files.some((f) => !f.uploaded)
+                    ? 'Uploading...'
+                    : 'Sending...'}
                 </p>
               )}
             </div>
@@ -675,7 +783,77 @@ export function ConversationView({
             </ul>
           ) : null}
 
+          {fileError ? (
+            <p
+              role="alert"
+              className="mb-2 text-xs text-red-700 dark:text-red-300"
+            >
+              {fileError}
+            </p>
+          ) : null}
+          {files.length > 0 ? (
+            <ul aria-label="Files to send" className="mb-2 flex flex-wrap gap-2">
+              {files.map(({ id, file }) => (
+                <li
+                  key={id}
+                  className="flex max-w-full items-center gap-2 rounded-xl border border-slate-300 px-2.5 py-1 text-xs text-slate-800 dark:border-zinc-700 dark:text-zinc-200"
+                >
+                  <span className="max-w-40 truncate font-medium">
+                    {file.name}
+                  </span>
+                  <span className="shrink-0 text-slate-600 dark:text-zinc-400">
+                    {formatFileSize(file.size)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() =>
+                      setFiles((prev) => prev.filter((f) => f.id !== id))
+                    }
+                    className="min-h-7 min-w-7 cursor-pointer rounded-md text-slate-700 hover:bg-slate-200 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={FILE_ACCEPT}
+            aria-hidden="true"
+            tabIndex={-1}
+            className="sr-only"
+            onChange={(e) => {
+              addFiles(Array.from(e.target.files ?? []));
+              e.target.value = '';
+            }}
+          />
+
           <div className="flex items-end gap-2">
+            <button
+              type="button"
+              aria-label="Attach files"
+              title="Attach files (or paste, or drop them here)"
+              disabled={files.length >= MAX_ATTACHMENTS}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="h-5 w-5"
+              >
+                <path
+                  fillRule="evenodd"
+                  clipRule="evenodd"
+                  d="M15.621 4.379a3 3 0 0 0-4.242 0l-7 7a3 3 0 0 0 4.241 4.243h.001l.497-.5a.75.75 0 0 1 1.064 1.057l-.498.501-.002.002a4.5 4.5 0 0 1-6.364-6.364l7-7a4.5 4.5 0 0 1 6.368 6.36l-3.455 3.553A2.625 2.625 0 1 1 9.52 9.52l3.45-3.451a.75.75 0 1 1 1.061 1.06l-3.45 3.451a1.125 1.125 0 0 0 1.587 1.595l3.454-3.553a3 3 0 0 0 0-4.242Z"
+                />
+              </svg>
+            </button>
             <textarea
               ref={inputRef}
               rows={2}
@@ -699,12 +877,13 @@ export function ConversationView({
                 handleDraftChange(e.target.value, e.target.selectionStart)
               }
               onKeyDown={handleDraftKeyDown}
+              onPaste={handlePaste}
               onBlur={() => setMentionQuery(null)}
               className="max-h-40 min-h-11 flex-1 resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-400"
             />
             <button
               type="submit"
-              disabled={!draft.trim()}
+              disabled={!draft.trim() && files.length === 0}
               className="min-h-11 cursor-pointer rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Send
@@ -722,7 +901,7 @@ export function ConversationView({
       <ConfirmDialog
         open={toDelete !== null}
         title="Delete message"
-        description="This removes the message text for everyone."
+        description="This removes the message and its files for everyone."
         confirmLabel="Delete message"
         onConfirm={confirmDelete}
         onClose={() => setToDelete(null)}

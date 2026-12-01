@@ -30,7 +30,7 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 
 ### Real-Time Collaboration & Media
 - **Live Board Sync & Presence (SSE)**: Collaborators viewing the same project see active viewer presence pills and receive live board updates via `GET /projects/:projectId/events` without refreshing.
-- **Team Chat (`/messages`)**: One inbox across every team, with project channels, member-group channels and direct messages. Live delivery, unread counts, `@mentions`, edit/delete, retry-safe sending and read-only access for viewers. Access is checked against current membership on every request, so leaving a team takes effect immediately.
+- **Team Chat (`/messages`)**: One inbox across every team, with project channels, member-group channels and direct messages. Live delivery, unread counts, `@mentions`, private file and image sharing (picker, paste or drag and drop), edit/delete, retry-safe sending and read-only access for viewers. Access is checked against current membership on every request, so leaving a team takes effect immediately.
 - **In-App Notifications**: Live notification stream (`GET /notifications/stream`) and header bell for task assignments, comments, and project invitations with read / mark-all-read support.
 - **S3 Comment Attachments**: Upload images (with clipboard paste `Ctrl+V` and inline previews) and documents directly to S3-compatible storage (`pgsty/silo` / MinIO locally, AWS S3 / Cloudflare R2 in production) via short-lived presigned PUT/GET URLs.
 

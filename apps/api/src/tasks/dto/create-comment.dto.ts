@@ -11,7 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { MAX_ATTACHMENT_SIZE_BYTES } from './presign-comment-attachment.dto.js';
+import { MAX_ATTACHMENT_SIZE_BYTES } from '../../storage/attachment-rules.js';
 
 export class CommentAttachmentInputDto {
   @IsString()

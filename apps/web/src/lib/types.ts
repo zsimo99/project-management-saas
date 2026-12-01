@@ -201,12 +201,21 @@ export type NotificationStreamEvent =
     notification: NotificationItem;
   };
 
+export interface ChatAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  url: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
   clientId: string;
   content: string;
   author: UserSummary;
+  attachments: ChatAttachment[];
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
