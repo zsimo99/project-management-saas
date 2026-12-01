@@ -46,9 +46,8 @@ import type {
   TaskStatus,
 } from '@/lib/types';
 import {
-  getAvatarToneClass,
+  formatActivityDetails,
   getContrastTextForHex,
-  getInitials,
   getLabelChipStyle,
   LABEL_COLOR_PRESETS,
   resolveTaskAssignees,
@@ -61,6 +60,7 @@ import {
   MAX_ATTACHMENTS,
 } from '@/lib/attachments';
 import { AssigneePicker } from './assignee-picker';
+import { Avatar, PriorityIcon, StatusLabel } from './task-bits';
 import { ErrorIcon, SpinnerIcon } from './ui-icons';
 
 interface PendingCommentFile {
@@ -717,7 +717,6 @@ function TaskDetailContent({
       ? Math.round((completedSubtasksCount / sortedSubtasks.length) * 100)
       : 0;
   const overdue = isTaskOverdue(task.dueDate, task.status);
-  const priorityMeta = TASK_PRIORITY_META[task.priority];
   const canModerateComments =
     currentRole === 'OWNER' || currentRole === 'ADMIN';
 
@@ -726,14 +725,11 @@ function TaskDetailContent({
       <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${priorityMeta.badgeClass}`}
-              >
-                {priorityMeta.label}
-              </span>
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <StatusLabel status={task.status} />
+              <PriorityIcon priority={task.priority} showLabel />
               {overdue ? (
-                <span className="inline-flex items-center rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
+                <span className="inline-flex items-center text-xs font-medium text-red-700 dark:text-red-400">
                   Overdue
                 </span>
               ) : null}
@@ -770,7 +766,7 @@ function TaskDetailContent({
                       handleCancelDetails();
                     }
                   }}
-                  className="-mx-2 w-[calc(100%+1rem)] rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg font-semibold leading-snug text-slate-900 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:text-xl dark:text-zinc-50 dark:hover:border-zinc-700 dark:focus:border-indigo-400 dark:focus:bg-zinc-950"
+                  className="-mx-2 w-[calc(100%+1rem)] rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg font-semibold leading-snug text-slate-900 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus-visible:outline-none sm:text-xl dark:text-zinc-50 dark:hover:border-zinc-700 dark:focus:border-indigo-400 dark:focus:bg-zinc-950"
                 />
               </>
             ) : (
@@ -788,7 +784,7 @@ function TaskDetailContent({
               <button
                 type="button"
                 onClick={() => onDeleteTask(task)}
-                className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:border-red-900/60 dark:bg-zinc-900 dark:text-red-400 dark:hover:bg-red-950/60"
+                className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-red-400 dark:hover:bg-red-950/60"
               >
                 Delete
               </button>
@@ -828,7 +824,7 @@ function TaskDetailContent({
         <section aria-label="Task description" className="space-y-2">
           <label
             htmlFor={descriptionInputId}
-            className="block text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-zinc-400"
+            className="block text-sm font-semibold text-slate-900 dark:text-zinc-50"
           >
             Description
           </label>
@@ -880,12 +876,12 @@ function TaskDetailContent({
         {/* Interactive Fields */}
         <section
           aria-label="Task properties"
-          className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-950/60"
+          className="grid gap-4 sm:grid-cols-2"
         >
           <div>
             <label
               htmlFor={statusSelectId}
-              className="mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400"
             >
               Status
             </label>
@@ -896,7 +892,7 @@ function TaskDetailContent({
               onChange={(e) =>
                 void handleFieldUpdate({ status: e.target.value as TaskStatus })
               }
-              className="min-h-10 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+              className="min-h-9 pointer-coarse:min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
             >
               {TASK_STATUS_COLUMNS.map((col) => (
                 <option key={col.value} value={col.value}>
@@ -909,7 +905,7 @@ function TaskDetailContent({
           <div>
             <label
               htmlFor={prioritySelectId}
-              className="mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400"
             >
               Priority
             </label>
@@ -922,7 +918,7 @@ function TaskDetailContent({
                   priority: e.target.value as TaskPriority,
                 })
               }
-              className="min-h-10 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+              className="min-h-9 pointer-coarse:min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
             >
               {(Object.keys(TASK_PRIORITY_META) as TaskPriority[]).map((p) => (
                 <option key={p} value={p}>
@@ -935,7 +931,7 @@ function TaskDetailContent({
           <div className="sm:col-span-2">
             <label
               htmlFor={dueDateInputId}
-              className="mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400"
             >
               Due Date
             </label>
@@ -947,7 +943,7 @@ function TaskDetailContent({
                   value={task.dueDate ? utcIsoToPlainDateString(task.dueDate) : ''}
                   disabled={isUpdatingField}
                   onChange={(e) => void handleDueDateChange(e.target.value)}
-                  className={`min-h-10 flex-1 rounded-xl border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 ${
+                  className={`min-h-9 pointer-coarse:min-h-11 flex-1 rounded-xl border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-65 ${
                     overdue
                       ? 'border-red-300 bg-red-50 font-medium text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300'
                       : 'border-slate-300 bg-white text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50'
@@ -958,7 +954,7 @@ function TaskDetailContent({
                     type="button"
                     disabled={isUpdatingField}
                     onClick={() => void handleDueDateChange('')}
-                    className="inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     Clear
                   </button>
@@ -966,7 +962,7 @@ function TaskDetailContent({
               </div>
             ) : (
               <p
-                className={`min-h-10 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm ${
+                className={`min-h-9 pointer-coarse:min-h-11 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm ${
                   overdue
                     ? 'border-red-300 bg-red-50 font-medium text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300'
                     : 'border-slate-200 bg-white text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
@@ -1003,7 +999,7 @@ function TaskDetailContent({
         {/* Labels */}
         <section aria-label="Labels" className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-50">
               Labels
             </h3>
             {canUpdateTask ? (
@@ -1035,8 +1031,8 @@ function TaskDetailContent({
                     style={getLabelChipStyle(label.color)}
                     className={`inline-flex items-center rounded-full border text-xs font-medium transition-all ${
                       isAssigned
-                        ? 'ring-2 ring-indigo-500/70 ring-offset-1 dark:ring-indigo-400/70 dark:ring-offset-zinc-900'
-                        : 'opacity-80 hover:opacity-100'
+                        ? 'ring-1 ring-slate-400 ring-inset dark:ring-zinc-500'
+                        : 'opacity-60 hover:opacity-100'
                     }`}
                   >
                     {canUpdateTask ? (
@@ -1157,7 +1153,7 @@ function TaskDetailContent({
         {/* Subtasks Checklist */}
         <section aria-label="Subtasks" className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-50">
               Subtasks
             </h3>
             {sortedSubtasks.length > 0 ? (
@@ -1264,7 +1260,7 @@ function TaskDetailContent({
         {/* Comments */}
         <section aria-label="Comments" className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-50">
               Comments ({comments.length || task.commentCount})
             </h3>
           </div>
@@ -1293,17 +1289,7 @@ function TaskDetailContent({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarToneClass(
-                            comment.authorId,
-                          )}`}
-                        >
-                          {getInitials(
-                            comment.author.name,
-                            comment.author.email,
-                          )}
-                        </span>
+                        <Avatar user={comment.author} size="sm" />
                         <div>
                           <p className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                             {comment.author.name}
@@ -1591,7 +1577,7 @@ function TaskDetailContent({
 
         {/* Activity Timeline */}
         <section aria-label="Activity timeline" className="space-y-3">
-          <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-zinc-400">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-50">
             Activity
           </h3>
 
@@ -1612,20 +1598,13 @@ function TaskDetailContent({
                     key={activity.id}
                     className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-400"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${getAvatarToneClass(
-                        activity.actorId,
-                      )}`}
-                    >
-                      {getInitials(activity.actor.name, activity.actor.email)}
-                    </span>
+                    <Avatar user={activity.actor} size="xs" className="mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <p className="leading-snug text-slate-700 dark:text-zinc-300">
                         <span className="font-semibold text-slate-900 dark:text-zinc-100">
                           {activity.actor.name}
                         </span>{' '}
-                        {activity.details}
+                        {formatActivityDetails(activity.details)}
                       </p>
                       <p
                         title={formatTimestampDate(activity.createdAt)}

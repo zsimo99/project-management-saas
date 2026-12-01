@@ -176,7 +176,7 @@ function TaskFormContent({
           aria-describedby={
             titleError ? `${titleHintId} ${titleErrorId}` : titleHintId
           }
-          className="min-h-12 w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 aria-[invalid=true]:bg-red-50/40 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400 dark:aria-[invalid=true]:border-red-500 dark:aria-[invalid=true]:bg-red-950/20"
+          className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm pointer-coarse:text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 aria-[invalid=true]:bg-red-50/40 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400 dark:aria-[invalid=true]:border-red-500 dark:aria-[invalid=true]:bg-red-950/20"
         />
         {titleError ? (
           <div
@@ -204,7 +204,7 @@ function TaskFormContent({
           placeholder="Acceptance criteria, notes, or links..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full resize-y rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
+          className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm pointer-coarse:text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
         />
       </div>
 
@@ -221,7 +221,7 @@ function TaskFormContent({
             name="status"
             value={status}
             onChange={(e) => setStatus(e.target.value as TaskStatus)}
-            className="min-h-12 w-full rounded-xl border border-slate-500 bg-white px-3 py-2.5 text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
+            className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm pointer-coarse:text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
           >
             {TASK_STATUS_COLUMNS.map((col) => (
               <option key={col.value} value={col.value}>
@@ -243,7 +243,7 @@ function TaskFormContent({
             name="priority"
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
-            className="min-h-12 w-full rounded-xl border border-slate-500 bg-white px-3 py-2.5 text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
+            className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm pointer-coarse:text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
           >
             {(Object.keys(TASK_PRIORITY_META) as TaskPriority[]).map((p) => (
               <option key={p} value={p}>
@@ -266,7 +266,7 @@ function TaskFormContent({
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
+            className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm pointer-coarse:text-base text-slate-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400"
           />
         </div>
       </div>
@@ -326,18 +326,18 @@ function TaskFormContent({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+      <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3 dark:border-zinc-800 dark:bg-zinc-900">
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+          className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-indigo-400"
+          className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-indigo-400"
         >
           {isSubmitting ? <SpinnerIcon /> : null}
           <span>{isSubmitting ? 'Creating...' : 'Create task'}</span>

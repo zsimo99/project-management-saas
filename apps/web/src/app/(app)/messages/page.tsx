@@ -16,13 +16,12 @@ import type {
   ProjectMember,
   UserSummary,
 } from '@/lib/types';
-import { getAvatarToneClass, getInitials } from '@/lib/ui-helpers';
 import { useAuthStore } from '@/store/auth-store';
 import { useChatStore } from '@/store/chat-store';
 import { ConversationView } from '@/components/conversation-view';
 import { ModalDialog } from '@/components/modal-dialog';
-import { RequireAuth } from '@/components/require-auth';
-import { SpinnerIcon } from '@/components/ui-icons';
+import { Avatar } from '@/components/task-bits';
+import { Icon, SpinnerIcon } from '@/components/ui-icons';
 
 function preview(conversation: Conversation, userId: string): string {
   const last = conversation.lastMessage;
@@ -34,7 +33,7 @@ function preview(conversation: Conversation, userId: string): string {
     return 'Message deleted';
   }
   const files = last.attachments.map((a) => a.fileName).join(', ');
-  return `${who}: ${last.content || `📎 ${files}`}`;
+  return `${who}: ${last.content || `Sent ${files}`}`;
 }
 
 function ConversationRow({
@@ -55,25 +54,25 @@ function ConversationRow({
         type="button"
         aria-current={isActive ? 'true' : undefined}
         onClick={() => onSelect(conversation.id)}
-        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-indigo-600 ${
           isActive
-            ? 'bg-indigo-50 dark:bg-indigo-950/50'
+            ? 'bg-indigo-50 dark:bg-zinc-800'
             : 'hover:bg-slate-100 dark:hover:bg-zinc-800/60'
         }`}
       >
-        <span
-          aria-hidden="true"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-            otherUser
-              ? getAvatarToneClass(otherUser.id)
-              : 'bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-200'
-          }`}
-        >
-          {otherUser ? getInitials(otherUser.name, otherUser.email) : '#'}
-        </span>
+        {otherUser ? (
+          <Avatar user={otherUser} size="md" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+          >
+            #
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate text-sm text-slate-900 dark:text-zinc-100 ${unreadCount > 0 ? 'font-semibold' : 'font-medium'}`}
+            className={`block truncate text-[13px] text-slate-900 dark:text-zinc-100 ${unreadCount > 0 ? 'font-semibold' : 'font-medium'}`}
           >
             {conversation.type === 'PROJECT' ? 'General' : conversation.title}
           </span>
@@ -141,7 +140,7 @@ function DirectPicker({
           placeholder="Search teammates"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+          className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
         />
         {error ? (
           <p role="alert" className="text-sm text-red-700 dark:text-red-300">
@@ -166,12 +165,7 @@ function DirectPicker({
                 onClick={() => void start(person)}
                 className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:hover:bg-zinc-800"
               >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${getAvatarToneClass(person.id)}`}
-                >
-                  {getInitials(person.name, person.email)}
-                </span>
+                <Avatar user={person} size="md" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-slate-900 dark:text-zinc-100">
                     {person.name}
@@ -273,7 +267,7 @@ function GroupForm({
   const members = loaded?.projectId === projectId ? loaded.members : null;
   const others = (members ?? []).filter((m) => m.userId !== currentUser.id);
   const fieldClass =
-    'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50';
+    'min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50';
   const labelClass =
     'block space-y-1.5 text-xs font-medium text-slate-800 dark:text-zinc-200';
 
@@ -369,7 +363,7 @@ function GroupForm({
       <button
         type="submit"
         disabled={isSaving || !projectId || members === null || !name.trim()}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSaving ? <SpinnerIcon /> : null}
         {isSaving ? 'Creating...' : 'Create group chat'}
@@ -404,7 +398,7 @@ function NewChatDialog({
         ).map(([value, label]) => (
           <label
             key={value}
-            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-800 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-focus-visible:outline-2 has-focus-visible:outline-indigo-600 dark:border-zinc-700 dark:text-zinc-200 dark:has-checked:border-indigo-400 dark:has-checked:bg-indigo-950/60"
+            className="flex min-h-9 pointer-coarse:min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-800 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-focus-visible:outline-2 has-focus-visible:outline-indigo-600 dark:border-zinc-700 dark:text-zinc-200 dark:has-checked:border-indigo-400 dark:has-checked:bg-indigo-950/60"
           >
             <input
               type="radio"
@@ -482,19 +476,20 @@ function MessagesContent() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6">
+    <main className="w-full flex-1">
       <h1 className="sr-only">Messages</h1>
-      <div className="flex h-[calc(100dvh-9.5rem)] lg:h-[calc(100dvh-6.5rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex h-[calc(100dvh-3rem)] min-h-[22rem] overflow-hidden">
         <nav
           aria-label="Conversations"
-          className={`w-full shrink-0 overflow-y-auto border-slate-200 p-3 md:block md:w-72 md:border-r dark:border-zinc-800 ${selected ? 'hidden' : ''}`}
+          className={`w-full shrink-0 overflow-y-auto border-slate-200 p-2 md:block md:w-72 md:border-r dark:border-zinc-800 ${selected ? 'hidden' : ''}`}
         >
           <button
             type="button"
             onClick={() => setIsNewOpen(true)}
-            className="mb-3 min-h-10 w-full cursor-pointer rounded-xl bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="mb-3 inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 pointer-coarse:min-h-11 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            + New chat
+            <Icon name="plus" />
+            New chat
           </button>
 
           {!hasLoaded ? (
@@ -513,7 +508,7 @@ function MessagesContent() {
 
           {teams.map((team) => (
             <section key={team.id} className="mb-4">
-              <h2 className="truncate px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-zinc-400">
+              <h2 className="truncate px-2 py-1 text-xs font-medium text-slate-500 dark:text-zinc-400">
                 {team.name}
               </h2>
               <ul>
@@ -532,7 +527,7 @@ function MessagesContent() {
           ))}
 
           <section>
-            <h2 className="px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-zinc-400">
+            <h2 className="px-2 py-1 text-xs font-medium text-slate-500 dark:text-zinc-400">
               Direct messages
             </h2>
             <ul>{direct.map(row)}</ul>
@@ -555,14 +550,20 @@ function MessagesContent() {
                   aria-label="Back to conversations"
                   className="min-h-9 min-w-9 cursor-pointer rounded-lg text-slate-700 hover:bg-slate-100 md:hidden dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
-                  ←
+                  <Icon name="arrowLeft" className="mx-auto h-5 w-5" />
                 </button>
               }
             />
           ) : (
-            <p className="m-auto text-sm text-slate-600 dark:text-zinc-400">
-              Choose a conversation to start chatting.
-            </p>
+            <div className="m-auto px-6 text-center">
+              <Icon
+                name="chat"
+                className="mx-auto h-8 w-8 text-slate-300 dark:text-zinc-600"
+              />
+              <p className="mt-3 text-sm text-slate-600 dark:text-zinc-400">
+                Choose a conversation to start chatting.
+              </p>
+            </div>
           )}
         </div>
       </div>
@@ -592,10 +593,8 @@ function MessagesContent() {
 
 export default function MessagesPage() {
   return (
-    <RequireAuth>
-      <Suspense>
-        <MessagesContent />
-      </Suspense>
-    </RequireAuth>
+    <Suspense>
+      <MessagesContent />
+    </Suspense>
   );
 }

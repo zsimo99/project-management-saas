@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { ROLE_META } from '@/lib/permissions';
 import type { MemberGroup, ProjectMember } from '@/lib/types';
-import { getAvatarToneClass, getInitials } from '@/lib/ui-helpers';
+import { Avatar } from './task-bits';
 
 interface AssigneePickerProps {
   members: ProjectMember[];
@@ -65,7 +65,7 @@ export function AssigneePicker({
         <div className="flex items-center gap-2">
           <legend
             id={headingId}
-            className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
+            className="text-xs font-semibold text-slate-600 dark:text-zinc-400"
           >
             {label}
           </legend>
@@ -132,7 +132,7 @@ export function AssigneePicker({
             No project members available.
           </p>
         ) : (
-          <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+          <div className="max-h-48 space-y-0.5 overflow-y-auto">
             {members.map((member) => {
               const checked = selectedSet.has(member.userId);
               const roleMeta = ROLE_META[member.role];
@@ -142,8 +142,8 @@ export function AssigneePicker({
                   key={member.userId}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-sm transition-colors ${
                     checked
-                      ? 'border-indigo-300 bg-indigo-50/60 dark:border-indigo-800/80 dark:bg-indigo-950/35'
-                      : 'border-transparent hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      ? 'border-transparent bg-slate-100 dark:bg-zinc-800'
+                      : 'border-transparent hover:bg-slate-50 dark:hover:bg-zinc-800/50'
                   } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
                 >
                   <input
@@ -153,19 +153,12 @@ export function AssigneePicker({
                     onChange={() => handleToggleMember(member.userId)}
                     className="h-4 w-4 shrink-0 rounded border-slate-300 accent-indigo-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:accent-indigo-400"
                   />
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarToneClass(
-                      member.userId,
-                    )}`}
-                  >
-                    {getInitials(member.user.name, member.user.email)}
-                  </span>
+                  <Avatar user={member.user} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-900 dark:text-zinc-100">
                     {member.user.name}
                   </span>
                   <span
-                    className={`shrink-0 rounded-full border px-2 py-0.25 text-[10px] font-medium ${roleMeta.badgeClass}`}
+                    className="shrink-0 text-[11px] text-slate-500 dark:text-zinc-400"
                   >
                     {roleMeta.label}
                   </span>

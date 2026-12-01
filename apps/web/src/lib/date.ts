@@ -82,6 +82,14 @@ export function formatDueDate(isoString: string): string {
 }
 
 /**
+ * Compact due date for cards and rows; the year is shown only when it differs from today's.
+ */
+export function formatShortDueDate(isoString: string): string {
+  const full = formatDueDate(isoString);
+  return full.replace(new RegExp(`, ${new Date().getUTCFullYear()}$`), '');
+}
+
+/**
  * Formats a physical event timestamp (e.g. updatedAt) in the viewer's locale.
  */
 export function formatTimestampDate(isoString: string): string {

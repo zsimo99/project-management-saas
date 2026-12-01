@@ -3,12 +3,17 @@ import { flushSync } from 'react-dom';
 import type { ProjectMember, Task, UserSummary } from './types';
 
 const AVATAR_TONES = [
-  'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200',
-  'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
-  'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
-  'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
-  'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200',
-  'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
+  'bg-[#2f6f8f] text-white',
+  'bg-[#8a4b9c] text-white',
+  'bg-[#2e7d5b] text-white',
+  'bg-[#a8571f] text-white',
+  'bg-[#b03a5b] text-white',
+  'bg-[#5558b5] text-white',
+  'bg-[#6b6a1f] text-white',
+  'bg-[#a03c3c] text-white',
+  'bg-[#4a6479] text-white',
+  'bg-[#1f6f86] text-white',
+  'bg-[#7c5a3a] text-white',
 ] as const;
 
 export const LABEL_COLOR_PRESETS = [
@@ -41,15 +46,15 @@ export function getInitials(
 export function getAvatarToneClass(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    hash = (hash * 53 + seed.charCodeAt(i)) >>> 0;
   }
   return AVATAR_TONES[hash % AVATAR_TONES.length];
 }
 
 export function getLabelChipStyle(hexColor: string): CSSProperties {
   return {
-    backgroundColor: `color-mix(in srgb, ${hexColor} 14%, transparent)`,
-    borderColor: `color-mix(in srgb, ${hexColor} 38%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${hexColor} 13%, transparent)`,
+    borderColor: 'transparent',
   };
 }
 
@@ -143,3 +148,43 @@ export function dispatchOpenTaskEvent(
   );
 }
 
+
+const PROJECT_TONES = [
+  '#0f7c8a',
+  '#c2571a',
+  '#7a4fc0',
+  '#2e7d4f',
+  '#b8395f',
+  '#3b68c4',
+  '#8a6a12',
+] as const;
+
+/** Stable color per project, used by the sidebar, cards and breadcrumbs. */
+export function getProjectColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 53 + seed.charCodeAt(i)) >>> 0;
+  }
+  return PROJECT_TONES[hash % PROJECT_TONES.length];
+}
+
+const ENUM_LABELS: Record<string, string> = {
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  IN_REVIEW: 'In Review',
+  DONE: 'Done',
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+  URGENT: 'Urgent',
+};
+
+/** Turns a stored entry ("Changed status from TODO to DONE") into a sentence part. */
+export function formatActivityDetails(details: string): string {
+  const readable = details.replace(
+    /^(Changed (?:status|priority)) from (\w+) to (\w+)$/,
+    (_, verb: string, from: string, to: string) =>
+      `${verb} from ${ENUM_LABELS[from] ?? from} to ${ENUM_LABELS[to] ?? to}`,
+  );
+  return readable.charAt(0).toLowerCase() + readable.slice(1);
+}

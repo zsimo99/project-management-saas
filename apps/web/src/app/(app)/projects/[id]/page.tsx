@@ -31,14 +31,10 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/lib/types';
-import {
-  getAvatarToneClass,
-  getInitials,
-  runWithViewTransition,
-} from '@/lib/ui-helpers';
+import { runWithViewTransition } from '@/lib/ui-helpers';
 import { useAuthStore } from '@/store/auth-store';
+import { useProjectStore } from '@/store/project-store';
 import { useChatStore } from '@/store/chat-store';
-import { RequireAuth } from '@/components/require-auth';
 import {
   ProjectTasksBoard,
   ProjectTasksToolbar,
@@ -52,7 +48,8 @@ import { TaskDetailDrawer } from '@/components/task-detail-drawer';
 import { ProjectFormDialog } from '@/components/project-form-dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ConversationView } from '@/components/conversation-view';
-import { ErrorIcon, SpinnerIcon } from '@/components/ui-icons';
+import { AvatarStack, ProjectGlyph } from '@/components/task-bits';
+import { ErrorIcon, Icon, SpinnerIcon } from '@/components/ui-icons';
 
 type WorkspaceTab = 'tasks' | 'chat' | 'team';
 
@@ -106,6 +103,7 @@ function ProjectWorkspaceContent() {
   const projectId = params.id;
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const loadProjects = useProjectStore((s) => s.load);
 
   const [project, setProject] = useState<Project | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
@@ -710,7 +708,7 @@ function ProjectWorkspaceContent() {
   if (isLoading) {
     return (
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-zinc-400">
           <SpinnerIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           <span>Loading project workspace...</span>
         </div>
@@ -738,7 +736,7 @@ function ProjectWorkspaceContent() {
           </div>
           <Link
             href="/projects"
-            className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-700 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
+            className="mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-700 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900"
           >
             Back to projects
           </Link>
@@ -760,34 +758,22 @@ function ProjectWorkspaceContent() {
       (fallbackTask?.id === drawerState.taskId ? fallbackTask : null))
     : null;
 
-  const visibleViewers = onlineViewers.slice(0, 4);
-  const extraViewersCount = Math.max(
-    0,
-    onlineViewers.length - visibleViewers.length,
-  );
-
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-      <nav aria-label="Breadcrumb" className="mb-4">
-        <Link
-          href="/projects"
-          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <span aria-hidden="true">←</span>
-          <span>All projects</span>
-        </Link>
-      </nav>
-
-      <header className="mb-6 rounded-2xl border border-slate-200/90 bg-white/90 p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/85">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-zinc-50">
+    <main className="w-full flex-1 px-4 pt-4 pb-8 sm:px-6">
+      <header className="mb-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-72">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+              <ProjectGlyph
+                name={project.name}
+                className="h-7 w-7 rounded-lg text-sm"
+              />
+              <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
                 {project.name}
               </h1>
               {roleStyle ? (
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${roleStyle.badgeClass}`}
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${roleStyle.badgeClass}`}
                 >
                   {roleStyle.label}
                 </span>
@@ -801,31 +787,14 @@ function ProjectWorkspaceContent() {
                   title={`Viewing now: ${onlineViewers
                     .map((v) => v.name)
                     .join(', ')}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/80 py-0.5 pr-2.5 pl-2 dark:border-emerald-900/60 dark:bg-emerald-950/40"
+                  className="inline-flex items-center gap-1.5"
                 >
+                  <AvatarStack users={onlineViewers} max={4} />
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-emerald-500"
+                    className="ml-1 h-1.5 w-1.5 rounded-full bg-emerald-500"
                   />
-                  <div className="flex -space-x-1.5">
-                    {visibleViewers.map((viewer) => (
-                      <span
-                        key={viewer.id}
-                        aria-hidden="true"
-                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-white dark:ring-zinc-900 ${getAvatarToneClass(
-                          viewer.id,
-                        )}`}
-                      >
-                        {getInitials(viewer.name, viewer.email)}
-                      </span>
-                    ))}
-                    {extraViewersCount > 0 ? (
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-700 ring-2 ring-white dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-900">
-                        +{extraViewersCount}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                  <span className="text-xs text-slate-600 dark:text-zinc-400">
                     {onlineViewers.length} live
                   </span>
                 </div>
@@ -833,41 +802,29 @@ function ProjectWorkspaceContent() {
             </div>
 
             {project.description ? (
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
+              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400">
                 {project.description}
               </p>
             ) : null}
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2">
             {!hasActiveFilters && tasks.length > 0 ? (
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-zinc-400">
-                <div className="flex items-center gap-2">
-                  <div
-                    aria-hidden="true"
-                    className="h-2 w-28 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800"
-                  >
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
-                      style={{ width: `${completionPct}%` }}
-                    />
-                  </div>
-                  <span className="font-medium text-slate-700 dark:text-zinc-300">
-                    {doneTaskCount}/{tasks.length} done ({completionPct}%)
-                  </span>
-                </div>
-                <span
+              <div className="mr-2 flex items-center gap-2 text-xs max-sm:basis-full text-slate-600 tabular-nums dark:text-zinc-400">
+                <div
                   aria-hidden="true"
-                  className="text-slate-300 dark:text-zinc-700"
+                  className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700"
                 >
-                  •
-                </span>
+                  <div
+                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 dark:bg-emerald-500"
+                    style={{ width: `${completionPct}%` }}
+                  />
+                </div>
                 <span>
-                  {members.length} {members.length === 1 ? 'member' : 'members'}
+                  {doneTaskCount} of {tasks.length} done
                 </span>
               </div>
             ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
             {canCreateTask ? (
               <button
                 type="button"
@@ -877,7 +834,7 @@ function ProjectWorkspaceContent() {
                     defaultStatus: 'TODO',
                   })
                 }
-                className="btn-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="btn-interactive inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               >
                 <svg
                   aria-hidden="true"
@@ -895,9 +852,11 @@ function ProjectWorkspaceContent() {
               <button
                 type="button"
                 onClick={() => setIsEditProjectOpen(true)}
-                className="btn-interactive inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Edit project"
+                title="Edit project"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 pointer-coarse:h-11 pointer-coarse:w-11 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
-                Edit project
+                <Icon name="pencil" />
               </button>
             ) : null}
 
@@ -905,9 +864,11 @@ function ProjectWorkspaceContent() {
               <button
                 type="button"
                 onClick={() => setIsDeleteProjectOpen(true)}
-                className="btn-interactive inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:border-red-900/60 dark:bg-zinc-900 dark:text-red-400 dark:hover:bg-red-950/60"
+                aria-label="Delete project"
+                title="Delete project"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 pointer-coarse:h-11 pointer-coarse:w-11 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/60 dark:hover:text-red-300"
               >
-                Delete project
+                <Icon name="trash" />
               </button>
             ) : null}
           </div>
@@ -918,7 +879,7 @@ function ProjectWorkspaceContent() {
         role="tablist"
         aria-label="Project sections"
         onKeyDown={handleTabKeyDown}
-        className="flex flex-nowrap gap-6 overflow-x-auto border-b border-slate-200 dark:border-zinc-800"
+        className="-mx-4 flex flex-nowrap gap-5 overflow-x-auto border-b px-4 sm:-mx-6 sm:px-6 border-slate-200 dark:border-zinc-800"
       >
         <button
           ref={tasksTabRef}
@@ -928,8 +889,8 @@ function ProjectWorkspaceContent() {
           aria-selected={activeTab === 'tasks'}
           tabIndex={activeTab === 'tasks' ? 0 : -1}
           onClick={() => setActiveTab('tasks')}
-          className={`workspace-tab min-h-11 shrink-0 cursor-pointer px-1 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'tasks'
-              ? 'text-indigo-700 dark:text-indigo-400'
+          className={`workspace-tab min-h-10 pointer-coarse:min-h-11 shrink-0 cursor-pointer px-0.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'tasks'
+              ? 'text-slate-900 dark:text-zinc-50'
               : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
         >
@@ -944,8 +905,8 @@ function ProjectWorkspaceContent() {
           aria-selected={activeTab === 'chat'}
           tabIndex={activeTab === 'chat' ? 0 : -1}
           onClick={() => setActiveTab('chat')}
-          className={`workspace-tab min-h-11 shrink-0 cursor-pointer px-1 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'chat'
-              ? 'text-indigo-700 dark:text-indigo-400'
+          className={`workspace-tab min-h-10 pointer-coarse:min-h-11 shrink-0 cursor-pointer px-0.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'chat'
+              ? 'text-slate-900 dark:text-zinc-50'
               : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
         >
@@ -963,8 +924,8 @@ function ProjectWorkspaceContent() {
           aria-selected={activeTab === 'team'}
           tabIndex={activeTab === 'team' ? 0 : -1}
           onClick={() => setActiveTab('team')}
-          className={`workspace-tab min-h-11 shrink-0 cursor-pointer px-1 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'team'
-              ? 'text-indigo-700 dark:text-indigo-400'
+          className={`workspace-tab min-h-10 pointer-coarse:min-h-11 shrink-0 cursor-pointer px-0.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${activeTab === 'team'
+              ? 'text-slate-900 dark:text-zinc-50'
               : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
         >
@@ -987,7 +948,7 @@ function ProjectWorkspaceContent() {
         aria-labelledby={tasksTabId}
         hidden={activeTab !== 'tasks'}
       >
-        <div className="space-y-5 pt-6">
+        <div className="space-y-3 pt-3">
           <ProjectTasksToolbar
             members={members}
             labels={labels}
@@ -997,8 +958,6 @@ function ProjectWorkspaceContent() {
             assigneeFilter={assigneeFilter}
             labelFilter={labelFilter}
             viewMode={viewMode}
-            canUpdateTask={canUpdateTask}
-            hasTasks={tasks.length > 0}
             onChangeSearchQuery={handleChangeSearchQuery}
             onChangePriorityFilter={handleChangePriorityFilter}
             onChangeAssigneeFilter={handleChangeAssigneeFilter}
@@ -1064,8 +1023,8 @@ function ProjectWorkspaceContent() {
       >
         {/* Mounted only while visible, so hidden messages are not marked as read */}
         {activeTab === 'chat' && user ? (
-          <div className="pt-6">
-            <div className="flex h-[36rem] max-h-[75dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="pt-3">
+            <div className="flex h-[calc(100dvh-13rem)] min-h-96 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
               {projectChat ? (
                 <ConversationView
                   key={projectChat.id}
@@ -1087,7 +1046,7 @@ function ProjectWorkspaceContent() {
         aria-labelledby={teamTabId}
         hidden={activeTab !== 'team'}
       >
-        <div className="space-y-6 pt-6">
+        <div className="max-w-5xl space-y-6 pt-5">
           <ProjectMembersPanel
             projectId={projectId}
             members={members}
@@ -1168,7 +1127,12 @@ function ProjectWorkspaceContent() {
         open={isEditProjectOpen}
         project={project}
         onClose={() => setIsEditProjectOpen(false)}
-        onSaved={(updated) => setProject(updated)}
+        onSaved={(updated) => {
+          setProject(updated);
+          if (user) {
+            void loadProjects(user.id);
+          }
+        }}
       />
 
       <ConfirmDialog
@@ -1198,8 +1162,6 @@ function ProjectWorkspaceContent() {
 
 export default function ProjectWorkspacePage() {
   return (
-    <RequireAuth>
-      <ProjectWorkspaceContent />
-    </RequireAuth>
+    <ProjectWorkspaceContent />
   );
 }

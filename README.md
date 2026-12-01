@@ -15,6 +15,8 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 | ![Sortable table view of project tasks](docs/screenshots/list.png) | ![Command palette searching projects and tasks](docs/screenshots/command-palette.png) |
 | **Comments with S3 file & image attachments** | **Live notifications** |
 | ![Comment thread with an inline image preview, a PDF download and two files staged for upload](docs/screenshots/comments.png) | ![Notification inbox with unread comments and assignments](docs/screenshots/notifications.png) |
+| **Team chat with file sharing** | **Dark theme** |
+| ![Conversation list by project and a channel with a shared image and PDF](docs/screenshots/messages.png) | ![Dashboard in the dark theme](docs/screenshots/dark.png) |
 
 ---
 
@@ -22,10 +24,11 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 
 ### Workspace, Kanban & Planning
 - **Kanban Board & Sortable List View**: Drag and drop tasks across status columns (`TODO`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`) and reorder within columns using persistent fractional positioning, or switch to an accessible sortable table view.
-- **Task Detail Slide-Over Drawer**: Click any task or **Edit** to manage title, description, status, priority, due date, labels, assignees, checklists, comments, and activity directly inside the side drawer.
+- **Task Detail Slide-Over Drawer**: Click any task to manage title, description, status, priority, due date, labels, assignees, checklists, comments, and activity directly inside the side drawer.
 - **Multi-Assignees & Member Groups**: Assign multiple teammates to a task or create reusable **Member Groups** (e.g. *Frontend*, *Backend*) in the Team tab for one-click group assignment.
 - **Subtasks, Labels & Activity Timeline**: Track checklist completion progress on task cards, filter by priority, assignee, label, or keyword search, and paginate task/workspace activity **10 items at a time**.
-- **Personal Dashboard (`/dashboard`)**: View cross-project KPIs (assigned tasks, overdue, due soon, completion rate), status/priority distribution bars, filterable **My Tasks**, and a paginated **Recent Activity** feed.
+- **Personal Dashboard (`/dashboard`)**: View cross-project KPIs (assigned tasks, overdue, due soon, completed), status/priority distribution bars, filterable **My Tasks**, and a paginated **Recent Activity** feed.
+- **Responsive App Shell & Themes**: A sidebar with your projects and unread counts (a slide-over menu on phones), plus light, dark and automatic themes.
 - **Global Search Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any accessible project or task from anywhere in the app.
 
 ### Real-Time Collaboration & Media
@@ -84,10 +87,10 @@ apps/
 │       └── prisma/              # PrismaService (pg adapter)
 └── web/                         # Next.js 16 Frontend (port 3000)
     └── src/
-        ├── app/                 # App Router pages (/, /login, /register, /projects, /projects/[id], /dashboard)
-        ├── components/          # Kanban board, sortable list, detail drawer, Cmd+K palette, bell
+        ├── app/                 # App Router pages; (app)/ holds the signed-in pages and their shared layout
+        ├── components/          # App shell, board, list, detail drawer, chat, Cmd+K palette, bell
         ├── lib/                 # Typed API client (with 401 refresh lock), Temporal date helpers, RBAC
-        └── store/               # Zustand auth store
+        └── store/               # Zustand auth, chat and project stores
 ```
 
 ---

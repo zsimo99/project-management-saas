@@ -139,7 +139,7 @@ function RequirementBadge({ met, label }: { met: boolean; label: string }) {
 }
 
 const INPUT_BASE_CLASS =
-  'min-h-12 w-full rounded-xl border border-slate-500 bg-white py-2.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 aria-[invalid=true]:bg-red-50/40 dark:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400 dark:aria-[invalid=true]:border-red-500 dark:aria-[invalid=true]:bg-red-950/20';
+  'min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2.5 text-sm pointer-coarse:text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 aria-[invalid=true]:bg-red-50/40 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus-visible:outline-indigo-400 dark:aria-[invalid=true]:border-red-500 dark:aria-[invalid=true]:bg-red-950/20';
 
 export function AuthForm({ mode }: AuthFormProps) {
   const isRegister = mode === 'register';
@@ -172,7 +172,6 @@ export function AuthForm({ mode }: AuthFormProps) {
   const nameHintId = useId();
   const nameErrorId = useId();
   const emailId = useId();
-  const emailHintId = useId();
   const emailErrorId = useId();
   const passwordId = useId();
   const passwordHintId = useId();
@@ -268,9 +267,7 @@ export function AuthForm({ mode }: AuthFormProps) {
     }
   };
 
-  const emailDescribedBy = errors.email
-    ? `${emailHintId} ${emailErrorId}`
-    : emailHintId;
+  const emailDescribedBy = errors.email ? emailErrorId : undefined;
 
   const passwordDescribedBy =
     [isRegister ? passwordHintId : null, errors.password ? passwordErrorId : null]
@@ -282,35 +279,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   return (
     <AuthShell>
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        <nav
-          aria-label="Authentication mode"
-          className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-zinc-800 dark:bg-zinc-950"
-        >
-          <Link
-            href="/login"
-            aria-current={!isRegister ? 'page' : undefined}
-            className={`flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-              !isRegister
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
-                : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-            }`}
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/register"
-            aria-current={isRegister ? 'page' : undefined}
-            className={`flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-              isRegister
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
-                : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-            }`}
-          >
-            Create account
-          </Link>
-        </nav>
-
+      <div>
         <div className="mb-6">
           <h1
             id={headingId}
@@ -407,12 +376,6 @@ export function AuthForm({ mode }: AuthFormProps) {
             >
               Email address <span aria-hidden="true">*</span>
             </label>
-            <span
-              id={emailHintId}
-              className="text-xs text-slate-600 dark:text-zinc-400"
-            >
-              Format: you@example.com
-            </span>
             <div className="relative flex items-center">
               <svg
                 aria-hidden="true"
@@ -530,7 +493,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-base font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-indigo-400"
+            className="inline-flex min-h-9 pointer-coarse:min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-indigo-400"
           >
             {isSubmitting ? <SpinnerIcon /> : null}
             <span>

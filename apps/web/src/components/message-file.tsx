@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type MouseEvent } from 'react';
+import { Icon } from './ui-icons';
 import { chatApi } from '@/lib/api';
 import { formatFileSize, isSignedUrlExpired } from '@/lib/attachments';
 import type { ChatAttachment } from '@/lib/types';
@@ -84,7 +85,7 @@ export function MessageFile({ attachment }: { attachment: ChatAttachment }) {
         />
       ) : (
         <span className="flex items-center gap-2">
-          <span aria-hidden="true">📄</span>
+          <Icon name="file" className="h-5 w-5 text-slate-500 dark:text-zinc-400" />
           <span className="truncate font-medium">{fileName}</span>
           <span className="shrink-0 text-slate-600 dark:text-zinc-400">
             {failed ? 'Unavailable' : formatFileSize(size)}

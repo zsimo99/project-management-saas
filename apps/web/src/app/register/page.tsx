@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AuthForm } from '@/components/auth-form';
 
 export const metadata: Metadata = {
-  title: 'Create account | Project Management SaaS',
+  title: 'Create account | Project Management',
 };
 
 export default function RegisterPage() {

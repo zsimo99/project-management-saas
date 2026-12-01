@@ -3,9 +3,9 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError, groupsApi } from '@/lib/api';
 import type { MemberGroup, ProjectMember } from '@/lib/types';
-import { getAvatarToneClass, getInitials } from '@/lib/ui-helpers';
 import { ConfirmDialog } from './confirm-dialog';
 import { ErrorIcon, SpinnerIcon } from './ui-icons';
+import { Avatar } from './task-bits';
 
 interface ProjectGroupsPanelProps {
   projectId: string;
@@ -174,7 +174,7 @@ export function ProjectGroupsPanel({
                   setNewName(e.target.value);
                   setCreateError(null);
                 }}
-                className="min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
+                className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm pointer-coarse:text-base text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
               />
             </div>
 
@@ -215,7 +215,7 @@ export function ProjectGroupsPanel({
               <button
                 type="submit"
                 disabled={isCreating}
-                className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isCreating ? <SpinnerIcon /> : null}
                 <span>{isCreating ? 'Creating...' : 'Create group'}</span>
@@ -282,7 +282,7 @@ export function ProjectGroupsPanel({
                           maxLength={80}
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="min-h-10 w-full rounded-xl border border-slate-400 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
+                          className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
                         />
                       </div>
 
@@ -359,14 +359,7 @@ export function ProjectGroupsPanel({
                                 key={member.id}
                                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 pr-2.5 pl-1 text-xs text-slate-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
                               >
-                                <span
-                                  aria-hidden="true"
-                                  className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[9px] font-bold ${getAvatarToneClass(
-                                    member.id,
-                                  )}`}
-                                >
-                                  {getInitials(member.name, member.email)}
-                                </span>
+                                <Avatar user={member} size="xs" />
                                 <span>{member.name}</span>
                               </span>
                             ))}
@@ -390,7 +383,7 @@ export function ProjectGroupsPanel({
                           <button
                             type="button"
                             onClick={() => setGroupToDelete(group)}
-                            className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:border-red-900/60 dark:bg-zinc-900 dark:text-red-400 dark:hover:bg-red-950/60"
+                            className="inline-flex min-h-8 cursor-pointer items-center rounded-lg px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-red-400 dark:hover:bg-red-950/60"
                           >
                             Delete
                           </button>

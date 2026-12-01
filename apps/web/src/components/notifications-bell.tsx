@@ -223,25 +223,25 @@ export function NotificationsBell() {
             : 'Notifications'
         }
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:focus-visible:outline-indigo-400"
+        className="relative inline-flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 cursor-pointer items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:focus-visible:outline-indigo-400"
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
-          fill="currentColor"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           className="h-5 w-5"
         >
-          <path
-            fillRule="evenodd"
-            d="M10 2a6 6 0 0 0-6 6c0 1.887-.454 3.665-1.257 5.234a.75.75 0 0 0 .515 1.076 32.91 32.91 0 0 0 3.256.508 3.5 3.5 0 0 0 6.972 0 32.903 32.903 0 0 0 3.256-.508.75.75 0 0 0 .515-1.076A11.448 11.448 0 0 1 16 8a6 6 0 0 0-6-6ZM8.05 14.943a33.54 33.54 0 0 0 3.9 0 2 2 0 0 1-3.9 0Z"
-            clipRule="evenodd"
-          />
+          <path d="M10 2.75A4.75 4.75 0 0 0 5.25 7.5c0 3.5-1.5 5.25-1.5 6h12.5c0-.75-1.5-2.5-1.5-6A4.75 4.75 0 0 0 10 2.75ZM8 16.25a2.1 2.1 0 0 0 4 0" />
         </svg>
 
         {unreadCount > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -top-1.5 -right-1.5 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold tabular-nums text-white shadow-xs ring-2 ring-white dark:bg-indigo-500 dark:ring-zinc-950"
+            className="absolute top-0.5 right-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white tabular-nums ring-2 ring-white dark:ring-zinc-900"
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>

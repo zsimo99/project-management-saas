@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
-import { AppHeader } from './app-header';
+import { AppShell } from './app-shell';
 import { SpinnerIcon } from './ui-icons';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -21,7 +21,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!hasInitialized || isLoading) {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-slate-50 px-4 dark:bg-zinc-950">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-700 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+        <div className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-zinc-400">
           <SpinnerIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           <span>Loading your workspace...</span>
         </div>
@@ -33,11 +33,5 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return null;
   }
 
-  return (
-    <div className="flex min-h-screen flex-1 flex-col bg-slate-50 dark:bg-zinc-950">
-      <AppHeader />
-      {children}
-    </div>
-  );
+  return <AppShell user={user}>{children}</AppShell>;
 }
-

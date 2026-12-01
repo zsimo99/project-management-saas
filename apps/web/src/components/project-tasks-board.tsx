@@ -11,8 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { formatDueDate, isTaskOverdue } from '@/lib/date';
-import { TASK_PRIORITY_META, TASK_STATUS_COLUMNS } from '@/lib/permissions';
+import { TASK_STATUS_COLUMNS } from '@/lib/permissions';
 import type {
   Label,
   ProjectMember,
@@ -20,14 +19,16 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/lib/types';
+import { resolveTaskAssignees } from '@/lib/ui-helpers';
 import {
-  formatAssigneesLabel,
-  getAvatarToneClass,
-  getInitials,
-  getLabelChipStyle,
-  resolveTaskAssignees,
-} from '@/lib/ui-helpers';
-import { SpinnerIcon } from './ui-icons';
+  AvatarStack,
+  DueDate,
+  LabelTag,
+  PriorityIcon,
+  StatusIcon,
+  TaskCounts,
+} from './task-bits';
+import { Icon, SpinnerIcon } from './ui-icons';
 
 export type TaskViewMode = 'board' | 'list';
 
@@ -40,8 +41,6 @@ interface ProjectTasksToolbarProps {
   assigneeFilter: string;
   labelFilter: string;
   viewMode: TaskViewMode;
-  canUpdateTask: boolean;
-  hasTasks: boolean;
   onChangeSearchQuery: (query: string) => void;
   onChangePriorityFilter: (priority: TaskPriority | '') => void;
   onChangeAssigneeFilter: (assigneeId: string) => void;
@@ -212,11 +211,19 @@ function InsertionBar() {
   return (
     <li
       aria-hidden="true"
-      className="pointer-events-none relative -my-1.5 h-0 overflow-visible"
+      className="pointer-events-none relative -my-1 h-0 overflow-visible"
     >
-      <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-indigo-500 shadow-[0_0_0_3px_rgba(99,102,241,0.2)] dark:bg-indigo-400 dark:shadow-[0_0_0_3px_rgba(129,140,248,0.22)]" />
+      <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-indigo-500 dark:bg-indigo-400" />
     </li>
   );
+}
+
+function filterSelectClass(isSet: boolean): string {
+  return `select-quiet min-h-8 max-w-44 cursor-pointer rounded-lg border text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 pointer-coarse:min-h-11 dark:focus-visible:outline-indigo-400 ${
+    isSet
+      ? 'border-indigo-600 bg-indigo-50 font-medium text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950 dark:text-indigo-200'
+      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600'
+  }`;
 }
 
 export function ProjectTasksToolbar({
@@ -228,8 +235,6 @@ export function ProjectTasksToolbar({
   assigneeFilter,
   labelFilter,
   viewMode,
-  canUpdateTask,
-  hasTasks,
   onChangeSearchQuery,
   onChangePriorityFilter,
   onChangeAssigneeFilter,
@@ -249,112 +254,84 @@ export function ProjectTasksToolbar({
   return (
     <search
       aria-label="Filter tasks"
-      className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/90"
+      className="flex flex-wrap items-center justify-between gap-2"
     >
-      <div className="flex flex-1 flex-wrap items-end gap-3">
-        <div className="min-w-52 flex-1 sm:max-w-64">
-          <label
-            htmlFor={searchInputId}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
-          >
+      <div className="flex flex-1 basis-full flex-wrap items-center gap-2 lg:basis-auto">
+        <div className="relative flex w-full items-center sm:w-56">
+          <label htmlFor={searchInputId} className="sr-only">
             Search
           </label>
-          <div className="relative flex items-center">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400 dark:text-zinc-500"
-            >
-              <path
-                fillRule="evenodd"
-                d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <input
-              id={searchInputId}
-              type="search"
-              placeholder="Filter by title or notes..."
-              value={searchQuery}
-              onChange={(e) => onChangeSearchQuery(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:border-zinc-600 dark:focus-visible:outline-indigo-400"
-            />
-          </div>
+          <Icon
+            name="search"
+            className="pointer-events-none absolute left-2.5 h-4 w-4 text-slate-400 dark:text-zinc-500"
+          />
+          <input
+            id={searchInputId}
+            type="search"
+            placeholder="Filter by title or notes..."
+            value={searchQuery}
+            onChange={(e) => onChangeSearchQuery(e.target.value)}
+            className="min-h-8 w-full rounded-lg border border-slate-200 bg-white py-1 pr-2 pl-8 text-[13px] text-slate-900 placeholder:text-slate-500 transition-colors hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 pointer-coarse:min-h-11 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:hover:border-zinc-600 dark:focus-visible:outline-indigo-400"
+          />
         </div>
 
-        <div className="min-w-36">
-          <label
-            htmlFor={prioritySelectId}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
-          >
-            Priority
-          </label>
-          <select
-            id={prioritySelectId}
-            value={priorityFilter}
-            onChange={(e) =>
-              onChangePriorityFilter(e.target.value as TaskPriority | '')
-            }
-            className="min-h-10 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:border-zinc-600 dark:focus-visible:outline-indigo-400"
-          >
-            <option value="">All priorities</option>
-            <option value="URGENT">Urgent</option>
-            <option value="HIGH">High</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="LOW">Low</option>
-          </select>
-        </div>
+        <label htmlFor={prioritySelectId} className="sr-only">
+          Priority
+        </label>
+        <select
+          id={prioritySelectId}
+          value={priorityFilter}
+          onChange={(e) =>
+            onChangePriorityFilter(e.target.value as TaskPriority | '')
+          }
+          className={filterSelectClass(Boolean(priorityFilter))}
+        >
+          <option value="">All priorities</option>
+          <option value="URGENT">Urgent</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+        </select>
 
-        <div className="min-w-44">
-          <label
-            htmlFor={assigneeSelectId}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
-          >
-            Assignee
-          </label>
-          <select
-            id={assigneeSelectId}
-            value={assigneeFilter}
-            onChange={(e) => onChangeAssigneeFilter(e.target.value)}
-            className="min-h-10 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:border-zinc-600 dark:focus-visible:outline-indigo-400"
-          >
-            <option value="">All assignees</option>
-            {members.map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {member.user.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <label htmlFor={assigneeSelectId} className="sr-only">
+          Assignee
+        </label>
+        <select
+          id={assigneeSelectId}
+          value={assigneeFilter}
+          onChange={(e) => onChangeAssigneeFilter(e.target.value)}
+          className={filterSelectClass(Boolean(assigneeFilter))}
+        >
+          <option value="">All assignees</option>
+          {members.map((member) => (
+            <option key={member.userId} value={member.userId}>
+              {member.user.name}
+            </option>
+          ))}
+        </select>
 
-        <div className="min-w-40">
-          <label
-            htmlFor={labelSelectId}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-zinc-400"
-          >
-            Label
-          </label>
-          <select
-            id={labelSelectId}
-            value={labelFilter}
-            onChange={(e) => onChangeLabelFilter(e.target.value)}
-            className="min-h-10 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:border-zinc-600 dark:focus-visible:outline-indigo-400"
-          >
-            <option value="">All labels</option>
-            {labels.map((label) => (
-              <option key={label.id} value={label.id}>
-                {label.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <label htmlFor={labelSelectId} className="sr-only">
+          Label
+        </label>
+        <select
+          id={labelSelectId}
+          value={labelFilter}
+          onChange={(e) => onChangeLabelFilter(e.target.value)}
+          className={filterSelectClass(Boolean(labelFilter))}
+        >
+          <option value="">All labels</option>
+          {labels.map((label) => (
+            <option key={label.id} value={label.id}>
+              {label.name}
+            </option>
+          ))}
+        </select>
 
         {hasFilters ? (
           <button
             type="button"
             onClick={onResetFilters}
-            className="btn-interactive min-h-10 cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="min-h-8 cursor-pointer rounded-lg px-2 text-[13px] font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 pointer-coarse:min-h-11 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
           >
             Clear filters
           </button>
@@ -363,39 +340,22 @@ export function ProjectTasksToolbar({
 
       <div className="flex flex-wrap items-center gap-3">
         {isFiltering ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-700 dark:border-indigo-900/70 dark:bg-indigo-950/60 dark:text-indigo-300">
+          <div className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-400">
             <SpinnerIcon className="h-3.5 w-3.5" />
             <span>Updating...</span>
-          </div>
-        ) : viewMode === 'board' && canUpdateTask && hasTasks ? (
-          <div className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 xl:inline-flex dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="currentColor"
-              className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500"
-            >
-              <circle cx="5.5" cy="3.5" r="1.25" />
-              <circle cx="10.5" cy="3.5" r="1.25" />
-              <circle cx="5.5" cy="8" r="1.25" />
-              <circle cx="10.5" cy="8" r="1.25" />
-              <circle cx="5.5" cy="12.5" r="1.25" />
-              <circle cx="10.5" cy="12.5" r="1.25" />
-            </svg>
-            <span>Drag handle to reorder or move columns</span>
           </div>
         ) : null}
 
         <div
           role="group"
           aria-label="View mode"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-zinc-800 dark:bg-zinc-950"
+          className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-zinc-950"
         >
           <button
             type="button"
             aria-pressed={viewMode === 'board'}
             onClick={() => onChangeViewMode('board')}
-            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+            className={`inline-flex min-h-7 pointer-coarse:min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
               viewMode === 'board'
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
                 : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -418,7 +378,7 @@ export function ProjectTasksToolbar({
             type="button"
             aria-pressed={viewMode === 'list'}
             onClick={() => onChangeViewMode('list')}
-            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+            className={`inline-flex min-h-7 pointer-coarse:min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
               viewMode === 'list'
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
                 : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -803,7 +763,7 @@ export function ProjectTasksBoard({
           <button
             type="button"
             onClick={onResetFilters}
-            className="btn-interactive mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="btn-interactive mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             Reset filters
           </button>
@@ -818,7 +778,7 @@ export function ProjectTasksBoard({
         {liveAnnouncement}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {TASK_STATUS_COLUMNS.map((column) => {
           const columnTasks = grouped[column.value];
           const remainingInColumn = activeDraggedTaskId
@@ -840,27 +800,24 @@ export function ProjectTasksBoard({
               key={column.value}
               data-status-column={column.value}
               aria-labelledby={`column-heading-${column.value}`}
-              className={`flex min-h-72 flex-col rounded-2xl border p-3.5 transition-colors duration-150 ${
+              className={`flex min-h-64 flex-col rounded-xl p-2 transition-colors duration-150 ${
                 isOriginColumn ? 'relative z-30' : ''
               } ${
                 isCrossColumnDropTarget
-                  ? 'border-indigo-500 bg-indigo-50/75 ring-2 ring-indigo-500/25 dark:border-indigo-400 dark:bg-indigo-950/35 dark:ring-indigo-400/25'
-                  : 'border-slate-200/90 bg-slate-50/85 dark:border-zinc-800 dark:bg-zinc-900/55'
+                  ? 'bg-indigo-50 ring-2 ring-indigo-500/60 ring-inset dark:bg-indigo-950/70 dark:ring-indigo-400/60'
+                  : 'bg-slate-100/80 dark:bg-zinc-950/60'
               }`}
             >
-              <div className="mb-3.5 flex items-center justify-between gap-2 px-1">
+              <div className="mb-1.5 flex items-center justify-between gap-2 pl-1.5">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${column.accentClass}`}
-                  />
+                  <StatusIcon status={column.value} />
                   <h2
                     id={`column-heading-${column.value}`}
-                    className="truncate text-sm font-semibold text-slate-900 dark:text-zinc-100"
+                    className="truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-100"
                   >
                     {column.label}
                   </h2>
-                  <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span className="text-xs tabular-nums text-slate-500 dark:text-zinc-400">
                     {columnTasks.length}
                   </span>
                 </div>
@@ -871,7 +828,7 @@ export function ProjectTasksBoard({
                     onClick={() => onOpenCreateTask(column.value)}
                     aria-label={`Add task in ${column.label}`}
                     title={`Add task in ${column.label}`}
-                    className="btn-interactive inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-500 hover:border-slate-200 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="btn-interactive inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <svg
                       aria-hidden="true"
@@ -887,10 +844,10 @@ export function ProjectTasksBoard({
 
               {columnTasks.length === 0 ? (
                 <div
-                  className={`flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${
+                  className={`flex flex-1 flex-col items-center justify-center rounded-lg px-4 py-8 text-center transition-colors ${
                     isCrossColumnDropTarget
-                      ? 'border-indigo-400 bg-white/80 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/40 dark:text-indigo-200'
-                      : 'border-slate-300/80 text-slate-500 dark:border-zinc-700/80 dark:text-zinc-500'
+                      ? 'text-indigo-700 dark:text-indigo-200'
+                      : 'text-slate-500 dark:text-zinc-400'
                   }`}
                 >
                   <p className="text-xs font-medium">
@@ -909,9 +866,8 @@ export function ProjectTasksBoard({
                   ) : null}
                 </div>
               ) : (
-                <ul role="list" className="flex flex-1 flex-col gap-3">
+                <ul role="list" className="flex flex-1 flex-col gap-2">
                   {columnTasks.map((task) => {
-                    const priorityMeta = TASK_PRIORITY_META[task.priority];
                     const isUpdating = updatingTaskId === task.id;
                     const isDraggingThis = dragVisual?.taskId === task.id;
                     const nonDraggedIndex = remainingInColumn.findIndex(
@@ -924,22 +880,11 @@ export function ProjectTasksBoard({
                       dragVisual.insertIndex === nonDraggedIndex;
 
                     const assignees = resolveTaskAssignees(task, members);
-                    const visibleAssignees = assignees.slice(0, 3);
-                    const overflowAssigneesCount = Math.max(
-                      0,
-                      assignees.length - visibleAssignees.length,
-                    );
-                    const assigneesLabel = formatAssigneesLabel(assignees);
-
                     const visibleLabels = (task.labels ?? []).slice(0, 3);
                     const overflowLabelsCount = Math.max(
                       0,
                       (task.labels?.length ?? 0) - visibleLabels.length,
                     );
-                    const totalSubtasks = task.subtasks?.length ?? 0;
-                    const completedSubtasks =
-                      task.subtasks?.filter((st) => st.completed).length ?? 0;
-                    const overdue = isTaskOverdue(task.dueDate, task.status);
 
                     const cardStyle: TaskCardStyle = isDraggingThis
                       ? {
@@ -960,14 +905,36 @@ export function ProjectTasksBoard({
                           data-task-card-id={task.id}
                           data-dragging={isDraggingThis ? 'true' : undefined}
                           style={cardStyle}
-                          className={`task-card task-card-vt group rounded-xl border p-3.5 ${
+                          className={`task-card task-card-vt group relative rounded-lg border p-2.5 ${
                             isDraggingThis
-                              ? 'border-indigo-500 bg-white shadow-2xl ring-2 ring-indigo-500/40 dark:border-indigo-400 dark:bg-zinc-900 dark:ring-indigo-400/35'
-                              : 'border-slate-200/95 bg-white shadow-xs hover:border-slate-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700'
+                              ? 'border-indigo-500 bg-white shadow-2xl dark:border-indigo-400 dark:bg-zinc-800'
+                              : 'border-slate-200 bg-white shadow-xs hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600'
                           }`}
                         >
-                          <div className="mb-2.5 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex items-start gap-2">
+                            <h3 className="min-w-0 flex-1 text-[13px] leading-snug font-medium text-slate-900 dark:text-zinc-50">
+                              {/* Stretched over the card, so a click anywhere opens the task */}
+                              <button
+                                type="button"
+                                onClick={() => onOpenTaskDetail(task)}
+                                className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-indigo-600 dark:focus-visible:after:outline-indigo-400"
+                              >
+                                {task.title}
+                              </button>
+                            </h3>
+
+                            <div className="task-card-actions relative z-10 -mt-0.5 -mr-1 flex shrink-0 items-center">
+                              {canDeleteTask ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteTask(task)}
+                                  aria-label={`Delete "${task.title}"`}
+                                  title="Delete task"
+                                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-slate-500 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-red-600 pointer-coarse:h-10 pointer-coarse:w-10 pointer-coarse:opacity-100 dark:text-zinc-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                                >
+                                  <Icon name="trash" className="h-3.5 w-3.5" />
+                                </button>
+                              ) : null}
                               {canUpdateTask ? (
                                 <button
                                   type="button"
@@ -986,7 +953,7 @@ export function ProjectTasksBoard({
                                   }
                                   aria-label={`Drag "${task.title}" to reorder or move column, or use arrow keys`}
                                   title="Drag to reorder or move column"
-                                  className="drag-handle inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-colors hover:border-slate-200 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-500 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                  className="drag-handle inline-flex h-6 w-5 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed pointer-coarse:h-10 pointer-coarse:w-10 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                                 >
                                   <svg
                                     aria-hidden="true"
@@ -1003,200 +970,34 @@ export function ProjectTasksBoard({
                                   </svg>
                                 </button>
                               ) : null}
-
-                              <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${priorityMeta.badgeClass}`}
-                              >
-                                {priorityMeta.label}
-                              </span>
                             </div>
-
-                            {canUpdateTask || canDeleteTask ? (
-                              <div className="task-card-actions flex items-center gap-1">
-                                {canUpdateTask ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenTaskDetail(task)}
-                                    className="btn-interactive inline-flex h-7 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                                  >
-                                    Edit
-                                  </button>
-                                ) : null}
-                                {canDeleteTask ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => onDeleteTask(task)}
-                                    className="btn-interactive inline-flex h-7 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-red-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"
-                                  >
-                                    Delete
-                                  </button>
-                                ) : null}
-                              </div>
-                            ) : null}
                           </div>
 
                           {visibleLabels.length > 0 ? (
-                            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                               {visibleLabels.map((label) => (
-                                <span
-                                  key={label.id}
-                                  style={getLabelChipStyle(label.color)}
-                                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium text-slate-900 dark:text-zinc-100"
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className="h-1.5 w-1.5 rounded-full"
-                                    style={{ backgroundColor: label.color }}
-                                  />
-                                  <span>{label.name}</span>
-                                </span>
+                                <LabelTag key={label.id} label={label} />
                               ))}
                               {overflowLabelsCount > 0 ? (
-                                <span className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
                                   +{overflowLabelsCount}
                                 </span>
                               ) : null}
                             </div>
                           ) : null}
 
-                          <h3 className="text-sm font-semibold leading-snug text-slate-900 dark:text-zinc-50">
-                            <button
-                              type="button"
-                              onClick={() => onOpenTaskDetail(task)}
-                              className="cursor-pointer rounded-sm text-left underline-offset-4 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:text-indigo-300 dark:focus-visible:outline-indigo-400"
-                            >
-                              {task.title}
-                            </button>
-                          </h3>
-
-                          {task.description ? (
-                            <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
-                              {task.description}
-                            </p>
-                          ) : null}
-
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            {assignees.length > 0 ? (
-                              <div
-                                title={assignees.map((u) => u.name).join(', ')}
-                                className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-slate-100/90 py-0.5 pr-2.5 pl-1 text-slate-700 dark:bg-zinc-800/90 dark:text-zinc-300"
-                              >
-                                <div className="flex -space-x-1.5">
-                                  {visibleAssignees.map((user) => (
-                                    <span
-                                      key={user.id}
-                                      aria-hidden="true"
-                                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-white dark:ring-zinc-900 ${getAvatarToneClass(
-                                        user.id,
-                                      )}`}
-                                    >
-                                      {getInitials(user.name, user.email)}
-                                    </span>
-                                  ))}
-                                  {overflowAssigneesCount > 0 ? (
-                                    <span
-                                      aria-hidden="true"
-                                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-700 ring-1 ring-white dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-900"
-                                    >
-                                      +{overflowAssigneesCount}
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <span className="truncate font-medium">
-                                  {assigneesLabel}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-200 px-2 py-0.5 text-slate-500 dark:border-zinc-700 dark:text-zinc-500">
-                                Unassigned
-                              </span>
-                            )}
-
-                            {task.dueDate ? (
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium ${
-                                  overdue
-                                    ? 'border border-red-300 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300'
-                                    : 'bg-slate-100 text-slate-600 dark:bg-zinc-800/80 dark:text-zinc-300'
-                                }`}
-                              >
-                                <svg
-                                  aria-hidden="true"
-                                  viewBox="0 0 16 16"
-                                  fill="currentColor"
-                                  className={`h-3 w-3 ${
-                                    overdue
-                                      ? 'text-red-500 dark:text-red-400'
-                                      : 'text-slate-400 dark:text-zinc-500'
-                                  }`}
-                                >
-                                  <path d="M5.75 1a.75.75 0 0 0-1.5 0v1H3.5A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14h9a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 12.5 2h-.75V1a.75.75 0 0 0-1.5 0v1h-4.5V1ZM3.5 6h9v6.5h-9V6Z" />
-                                </svg>
-                                <span>{formatDueDate(task.dueDate)}</span>
-                                {overdue ? (
-                                  <span className="ml-0.5 font-semibold">
-                                    • Overdue
-                                  </span>
-                                ) : null}
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {totalSubtasks > 0 || task.commentCount > 0 ? (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-                              {totalSubtasks > 0 ? (
-                                <span
-                                  aria-label={`${completedSubtasks} of ${totalSubtasks} subtasks completed`}
-                                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums ${
-                                    completedSubtasks === totalSubtasks
-                                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                      : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300'
-                                  }`}
-                                >
-                                  <svg
-                                    aria-hidden="true"
-                                    viewBox="0 0 16 16"
-                                    fill="currentColor"
-                                    className="h-3 w-3"
-                                  >
-                                    <path
-                                      fillRule="evenodd"
-                                      d="M3 2.5A1.5 1.5 0 0 0 1.5 4v8A1.5 1.5 0 0 0 3 13.5h10a1.5 1.5 0 0 0 1.5-1.5V4A1.5 1.5 0 0 0 13 2.5H3Zm8.53 3.72a.75.75 0 0 0-1.06-1.06L7.25 8.38 5.53 6.66a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l3.75-3.75Z"
-                                      clipRule="evenodd"
-                                    />
-                                  </svg>
-                                  <span>
-                                    {completedSubtasks}/{totalSubtasks}
-                                  </span>
-                                </span>
-                              ) : null}
-
-                              {task.commentCount > 0 ? (
-                                <span
-                                  aria-label={`${task.commentCount} ${
-                                    task.commentCount === 1
-                                      ? 'comment'
-                                      : 'comments'
-                                  }`}
-                                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
-                                >
-                                  <svg
-                                    aria-hidden="true"
-                                    viewBox="0 0 16 16"
-                                    fill="currentColor"
-                                    className="h-3 w-3"
-                                  >
-                                    <path
-                                      fillRule="evenodd"
-                                      d="M2 4.75A2.75 2.75 0 0 1 4.75 2h6.5A2.75 2.75 0 0 1 14 4.75v4.5A2.75 2.75 0 0 1 11.25 12H7.06l-2.78 2.085A.75.75 0 0 1 3 13.485V11.83A2.751 2.751 0 0 1 2 9.25v-4.5Z"
-                                      clipRule="evenodd"
-                                    />
-                                  </svg>
-                                  <span>{task.commentCount}</span>
-                                </span>
-                              ) : null}
+                          <div className="mt-2.5 flex min-h-6 items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                              <PriorityIcon priority={task.priority} />
+                              <DueDate task={task} />
+                              <TaskCounts task={task} />
                             </div>
-                          ) : null}
+                            {assignees.length > 0 ? (
+                              <AvatarStack users={assignees} />
+                            ) : (
+                              <span className="sr-only">Unassigned</span>
+                            )}
+                          </div>
 
                           {isUpdating ? (
                             <div className="mt-2.5 flex items-center border-t border-slate-100 pt-2 dark:border-zinc-800">

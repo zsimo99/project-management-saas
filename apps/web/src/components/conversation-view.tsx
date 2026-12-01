@@ -28,12 +28,13 @@ import type {
   Conversation,
   UserSummary,
 } from '@/lib/types';
-import { getAvatarToneClass, getInitials } from '@/lib/ui-helpers';
+
 import { subscribeUserStream } from '@/lib/user-stream';
 import { useChatStore } from '@/store/chat-store';
 import { ConfirmDialog } from './confirm-dialog';
 import { MessageFile } from './message-file';
-import { ErrorIcon, SpinnerIcon } from './ui-icons';
+import { Avatar } from './task-bits';
+import { ErrorIcon, Icon, SpinnerIcon } from './ui-icons';
 
 const MAX_MESSAGE_LENGTH = 4000;
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
@@ -500,7 +501,7 @@ export function ConversationView({
       onDrop={handleDrop}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-zinc-800">
+      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-2 dark:border-zinc-800">
         {headerStart}
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-zinc-50">
@@ -584,16 +585,11 @@ export function ConversationView({
               ) : null}
 
               <article
-                className={`group relative flex gap-3 rounded-lg px-2 py-1 hover:bg-slate-100/70 dark:hover:bg-zinc-800/40 ${isGrouped ? '' : 'mt-2'}`}
+                className={`group relative flex gap-3 rounded-lg px-2 py-1 hover:bg-slate-50 dark:hover:bg-zinc-800/40 ${isGrouped ? '' : 'mt-2'}`}
               >
                 <div className="w-8 shrink-0">
                   {isGrouped ? null : (
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${getAvatarToneClass(message.author.id)}`}
-                    >
-                      {getInitials(message.author.name, message.author.email)}
-                    </span>
+                    <Avatar user={message.author} size="md" />
                   )}
                 </div>
 
@@ -721,7 +717,8 @@ export function ConversationView({
                   key={id}
                   className="truncate text-xs text-slate-600 dark:text-zinc-400"
                 >
-                  📎 {file.name}
+                  <Icon name="file" className="mr-1 inline h-3.5 w-3.5" />
+                  {file.name}
                 </p>
               ))}
               {item.failed ? (
@@ -832,14 +829,14 @@ export function ConversationView({
             }}
           />
 
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-1 rounded-xl border border-slate-300 bg-white p-1 focus-within:border-indigo-600 focus-within:outline-1 focus-within:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-indigo-400 dark:focus-within:outline-indigo-400">
             <button
               type="button"
               aria-label="Attach files"
               title="Attach files (or paste, or drop them here)"
               disabled={files.length >= MAX_ATTACHMENTS}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
             >
               <svg
                 aria-hidden="true"
@@ -856,7 +853,7 @@ export function ConversationView({
             </button>
             <textarea
               ref={inputRef}
-              rows={2}
+              rows={1}
               value={draft}
               maxLength={MAX_MESSAGE_LENGTH}
               aria-label={`Message ${conversation.title}`}
@@ -879,14 +876,16 @@ export function ConversationView({
               onKeyDown={handleDraftKeyDown}
               onPaste={handlePaste}
               onBlur={() => setMentionQuery(null)}
-              className="max-h-40 min-h-11 flex-1 resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-400"
+              className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-none pointer-coarse:min-h-11 dark:text-zinc-50 dark:placeholder:text-zinc-400"
             />
             <button
               type="submit"
+              aria-label="Send"
+              title="Send (Enter)"
               disabled={!draft.trim() && files.length === 0}
-              className="min-h-11 cursor-pointer rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-slate-400 pointer-coarse:h-11 pointer-coarse:w-11 dark:disabled:text-zinc-600"
             >
-              Send
+              <Icon name="send" className="h-[18px] w-[18px]" />
             </button>
           </div>
         </form>

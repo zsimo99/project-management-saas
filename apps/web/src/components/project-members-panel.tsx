@@ -5,6 +5,7 @@ import { ApiError, projectsApi } from '@/lib/api';
 import { ROLE_META } from '@/lib/permissions';
 import type { ProjectMember, ProjectRole } from '@/lib/types';
 import { ConfirmDialog } from './confirm-dialog';
+import { Avatar } from './task-bits';
 import { ErrorIcon, SpinnerIcon } from './ui-icons';
 
 interface ProjectMembersPanelProps {
@@ -201,7 +202,7 @@ export function ProjectMembersPanel({
                 }}
                 aria-invalid={emailError ? 'true' : 'false'}
                 aria-describedby={emailError ? emailErrorId : undefined}
-                className="min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
+                className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm pointer-coarse:text-base text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 aria-[invalid=true]:border-red-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
               />
               {emailError ? (
                 <div
@@ -226,7 +227,7 @@ export function ProjectMembersPanel({
                 name="role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as AssignableRole)}
-                className="min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
+                className="min-h-9 pointer-coarse:min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm pointer-coarse:text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50"
               >
                 {ASSIGNABLE_ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -240,7 +241,7 @@ export function ProjectMembersPanel({
               <button
                 type="submit"
                 disabled={isInviting}
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 {isInviting ? <SpinnerIcon /> : null}
                 <span>{isInviting ? 'Adding...' : 'Add member'}</span>
@@ -283,12 +284,7 @@ export function ProjectMembersPanel({
                 className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200"
-                  >
-                    {member.user.name.trim().charAt(0).toUpperCase() || 'U'}
-                  </span>
+                  <Avatar user={member.user} size="md" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-900 dark:text-zinc-50">
                       {member.user.name}
@@ -336,7 +332,7 @@ export function ProjectMembersPanel({
                     <button
                       type="button"
                       onClick={() => setMemberToRemove(member)}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/60"
+                      className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-red-400 dark:hover:bg-red-950/60"
                     >
                       Remove
                     </button>

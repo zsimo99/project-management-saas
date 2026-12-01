@@ -1,11 +1,8 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { formatDueDate, isTaskOverdue } from '@/lib/date';
 import {
-  TASK_PRIORITY_META,
   TASK_STATUS_COLUMNS,
-  TASK_STATUS_META,
 } from '@/lib/permissions';
 import type {
   ProjectMember,
@@ -15,12 +12,18 @@ import type {
 } from '@/lib/types';
 import {
   formatAssigneesLabel,
-  getAvatarToneClass,
-  getInitials,
-  getLabelChipStyle,
   resolveTaskAssignees,
 } from '@/lib/ui-helpers';
-import { SpinnerIcon } from './ui-icons';
+import {
+  AvatarStack,
+  DueDate,
+  LabelTag,
+  PriorityIcon,
+  StatusIcon,
+  StatusLabel,
+  TaskCounts,
+} from './task-bits';
+import { Icon, SpinnerIcon } from './ui-icons';
 
 type SortKey = 'title' | 'status' | 'priority' | 'assignee' | 'dueDate';
 type SortDirection = 'ascending' | 'descending';
@@ -179,7 +182,7 @@ export function ProjectTasksList({
           <button
             type="button"
             onClick={onResetFilters}
-            className="btn-interactive mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="btn-interactive mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             Reset filters
           </button>
@@ -187,7 +190,7 @@ export function ProjectTasksList({
           <button
             type="button"
             onClick={() => onOpenCreateTask('TODO')}
-            className="btn-interactive mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="btn-interactive mt-4 inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
           >
             + Create task
           </button>
@@ -206,14 +209,14 @@ export function ProjectTasksList({
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
-        className="sortable-table-wrapper overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:focus-visible:outline-indigo-400"
+        className="sortable-table-wrapper relative overflow-x-auto rounded-xl border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:focus-visible:outline-indigo-400"
       >
         <table className="text-left text-sm">
           <caption id={captionId} className="visually-hidden">
             Project tasks
           </caption>
 
-          <thead className="border-b border-slate-200 bg-slate-50/95 text-xs font-semibold tracking-wider text-slate-600 uppercase backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-400">
+          <thead className="border-b border-slate-200 bg-slate-50/95 text-xs font-medium text-slate-600 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr className="border-b border-slate-200 dark:border-zinc-800">
               {SORTABLE_COLUMNS.map((col) => {
                 const isSorted = sortKey === col.key;
@@ -237,13 +240,13 @@ export function ProjectTasksList({
               })}
               <th
                 scope="col"
-                className="border-b border-slate-200 px-4 py-3 whitespace-nowrap dark:border-zinc-800"
+                className="border-b border-slate-200 px-4 py-2 whitespace-nowrap dark:border-zinc-800"
               >
                 Labels
               </th>
               <th
                 scope="col"
-                className="border-b border-slate-200 px-4 py-3 text-right whitespace-nowrap dark:border-zinc-800"
+                className="border-b border-slate-200 px-4 py-2 text-right whitespace-nowrap dark:border-zinc-800"
               >
                 Actions
               </th>
@@ -252,20 +255,10 @@ export function ProjectTasksList({
 
           <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
             {sortedTasks.map((task) => {
-              const priorityMeta = TASK_PRIORITY_META[task.priority];
-              const statusMeta = TASK_STATUS_META[task.status];
               const isUpdating = updatingTaskId === task.id;
-              const overdue = isTaskOverdue(task.dueDate, task.status);
               const assignees = resolveTaskAssignees(task, members);
-              const visibleAssignees = assignees.slice(0, 3);
-              const overflowAssigneesCount = Math.max(
-                0,
-                assignees.length - visibleAssignees.length,
-              );
               const assigneesLabel = formatAssigneesLabel(assignees);
               const totalSubtasks = task.subtasks?.length ?? 0;
-              const completedSubtasks =
-                task.subtasks?.filter((st) => st.completed).length ?? 0;
               const visibleLabels = (task.labels ?? []).slice(0, 2);
               const extraLabelsCount = Math.max(
                 0,
@@ -277,38 +270,25 @@ export function ProjectTasksList({
                   key={task.id}
                   className="transition-colors hover:bg-slate-50/80 dark:hover:bg-zinc-800/35"
                 >
-                  <td className="max-w-xs px-4 py-3">
+                  <td className="max-w-xs px-4 py-2">
                     <div className="min-w-0">
                       <button
                         type="button"
                         onClick={() => onOpenTaskDetail(task)}
-                        className="cursor-pointer rounded-sm text-left font-semibold text-slate-900 underline-offset-4 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-50 dark:hover:text-indigo-300 dark:focus-visible:outline-indigo-400"
+                        className="cursor-pointer rounded-sm text-left font-medium text-slate-900 underline-offset-4 hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-50 dark:hover:text-indigo-300 dark:focus-visible:outline-indigo-400"
                       >
                         {task.title}
                       </button>
 
                       {totalSubtasks > 0 || task.commentCount > 0 ? (
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
-                          {totalSubtasks > 0 ? (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <span aria-hidden="true">☑</span>
-                              <span>
-                                {completedSubtasks}/{totalSubtasks}
-                              </span>
-                            </span>
-                          ) : null}
-                          {task.commentCount > 0 ? (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <span aria-hidden="true">💬</span>
-                              <span>{task.commentCount}</span>
-                            </span>
-                          ) : null}
+                        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                          <TaskCounts task={task} />
                         </div>
                       ) : null}
                     </div>
                   </td>
 
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-2 whitespace-nowrap">
                     {canUpdateTask ? (
                       <div className="flex items-center gap-1.5">
                         <label
@@ -317,6 +297,7 @@ export function ProjectTasksList({
                         >
                           Status for {task.title}
                         </label>
+                        <StatusIcon status={task.status} className="h-3.5 w-3.5" />
                         <select
                           id={`list-status-${task.id}`}
                           value={task.status}
@@ -327,7 +308,7 @@ export function ProjectTasksList({
                               e.target.value as TaskStatus,
                             )
                           }
-                          className="min-h-8 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+                          className="select-quiet -ml-1.5 min-h-8 cursor-pointer rounded-lg text-xs font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                         >
                           {TASK_STATUS_COLUMNS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -340,49 +321,21 @@ export function ProjectTasksList({
                         ) : null}
                       </div>
                     ) : (
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
-                      >
-                        {statusMeta.label}
-                      </span>
+                      <StatusLabel status={task.status} />
                     )}
                   </td>
 
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${priorityMeta.badgeClass}`}
-                    >
-                      {priorityMeta.label}
-                    </span>
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    <PriorityIcon priority={task.priority} showLabel />
                   </td>
 
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-2 whitespace-nowrap">
                     {assignees.length > 0 ? (
                       <div
                         title={assignees.map((u) => u.name).join(', ')}
                         className="inline-flex items-center gap-2"
                       >
-                        <div className="flex -space-x-1.5">
-                          {visibleAssignees.map((user) => (
-                            <span
-                              key={user.id}
-                              aria-hidden="true"
-                              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-white dark:ring-zinc-900 ${getAvatarToneClass(
-                                user.id,
-                              )}`}
-                            >
-                              {getInitials(user.name, user.email)}
-                            </span>
-                          ))}
-                          {overflowAssigneesCount > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 ring-1 ring-white dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-900"
-                            >
-                              +{overflowAssigneesCount}
-                            </span>
-                          ) : null}
-                        </div>
+                        <AvatarStack users={assignees} />
                         <span className="text-xs font-medium text-slate-700 dark:text-zinc-200">
                           {assigneesLabel}
                         </span>
@@ -394,24 +347,9 @@ export function ProjectTasksList({
                     )}
                   </td>
 
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-2 whitespace-nowrap">
                     {task.dueDate ? (
-                      <div className="inline-flex items-center gap-1.5">
-                        <span
-                          className={`text-xs font-medium ${
-                            overdue
-                              ? 'text-red-700 dark:text-red-300'
-                              : 'text-slate-700 dark:text-zinc-300'
-                          }`}
-                        >
-                          {formatDueDate(task.dueDate)}
-                        </span>
-                        {overdue ? (
-                          <span className="rounded-full border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
-                            Overdue
-                          </span>
-                        ) : null}
-                      </div>
+                      <DueDate task={task} />
                     ) : (
                       <span className="text-xs text-slate-400 dark:text-zinc-500">
                         —
@@ -419,22 +357,11 @@ export function ProjectTasksList({
                     )}
                   </td>
 
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     {visibleLabels.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                         {visibleLabels.map((label) => (
-                          <span
-                            key={label.id}
-                            style={getLabelChipStyle(label.color)}
-                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium text-slate-900 dark:text-zinc-100"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: label.color }}
-                            />
-                            <span>{label.name}</span>
-                          </span>
+                          <LabelTag key={label.id} label={label} />
                         ))}
                         {extraLabelsCount > 0 ? (
                           <span className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
@@ -449,31 +376,25 @@ export function ProjectTasksList({
                     )}
                   </td>
 
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <td className="px-4 py-2 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1">
                       <button
                         type="button"
                         onClick={() => onOpenTaskDetail(task)}
-                        className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                        aria-label={`${canUpdateTask ? 'Edit' : 'View'} "${task.title}"`}
+                        className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 pointer-coarse:h-11 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                       >
-                        Details
+                        {canUpdateTask ? 'Edit' : 'View'}
                       </button>
-                      {canUpdateTask ? (
-                        <button
-                          type="button"
-                          onClick={() => onOpenTaskDetail(task)}
-                          className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                        >
-                          Edit
-                        </button>
-                      ) : null}
                       {canDeleteTask ? (
                         <button
                           type="button"
                           onClick={() => onDeleteTask(task)}
-                          className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:text-red-400 dark:hover:bg-red-950/60"
+                          aria-label={`Delete "${task.title}"`}
+                          title="Delete task"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-red-600 pointer-coarse:h-11 pointer-coarse:w-11 dark:text-zinc-400 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                         >
-                          Delete
+                          <Icon name="trash" />
                         </button>
                       ) : null}
                     </div>
