@@ -25,14 +25,42 @@ export interface UserSummary {
   id: string;
   name: string;
   email: string;
+  avatarVersion?: string | null;
 }
 
 export type PresenceUser = UserSummary;
 
-export interface AuthUser extends UserSummary {
+export interface UserProfile extends UserSummary {
+  jobTitle?: string | null;
+  bio?: string | null;
+}
+
+export interface AuthUser extends UserProfile {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export interface DeviceSession {
+  id: string;
+  browser: string | null;
+  os: string | null;
+  kind: 'desktop' | 'mobile';
+  ipAddress: string | null;
+  location: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  isCurrent: boolean;
+}
+
+export interface UpdateProfileInput {
+  name?: string;
+  jobTitle?: string;
+  bio?: string;
+}
+
+export type RevokeSessionsInput =
+  | { scope: 'others' | 'all' }
+  | { scope: 'selected'; sessionIds: string[] };
 
 export interface AuthActionResponse {
   message: string;
@@ -60,7 +88,7 @@ export interface ProjectMember {
   projectId: string;
   createdAt: string;
   updatedAt: string;
-  user: UserSummary;
+  user: UserProfile;
 }
 
 export interface Subtask {

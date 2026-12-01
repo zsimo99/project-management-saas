@@ -179,6 +179,45 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   }
 
   // =========================================================================
+  // Small Objects Through The API
+  // =========================================================================
+
+  async putObject(key: string, body: Buffer, contentType: string): Promise<void> {
+    if (!this.client || !this.isConfigured()) {
+      throw new ServiceUnavailableException('S3 storage is not configured');
+    }
+    await this.ensureBucketExists();
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  /** Returns the whole object, or `null` if it does not exist. */
+  async getObject(key: string): Promise<Buffer | null> {
+    if (!this.client || !this.isConfigured()) {
+      return null;
+    }
+    try {
+      const object = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      return object.Body
+        ? Buffer.from(await object.Body.transformToByteArray())
+        : null;
+    } catch (error: unknown) {
+      if (this.isNotFoundError(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  // =========================================================================
   // Object Verification & Cleanup
   // =========================================================================
 

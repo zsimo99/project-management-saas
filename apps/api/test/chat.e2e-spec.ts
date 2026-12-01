@@ -335,7 +335,7 @@ describe('Chat (e2e)', () => {
   it('cuts off access and live delivery as soon as someone leaves', async () => {
     const { owner, member } = users;
     const received: string[] = [];
-    const sub = realtime.streamUserNotifications(member.id).subscribe((event) => {
+    const sub = realtime.streamUserNotifications(member.id, 'test-session').subscribe((event) => {
       const data = event.data as { type: string; message?: { content: string } };
       if (data.type === 'chat.message.created') {
         received.push(data.message!.content);

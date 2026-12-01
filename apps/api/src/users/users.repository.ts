@@ -25,17 +25,42 @@ export class UsersRepository {
                 id: true,
                 name: true,
                 email: true,
+                jobTitle: true,
+                bio: true,
+                avatarVersion: true,
                 createdAt: true,
                 updatedAt: true,
             },
         });
     }
 
-    async updateRefreshTokenHash(id: string, refreshTokenHash: string | null) {
+    async updateProfile(
+        id: string,
+        data: {
+            name?: string;
+            jobTitle?: string | null;
+            bio?: string | null;
+            avatarVersion?: string | null;
+        },
+    ) {
         return this.prisma.user.update({
             where: { id },
-            data: { refreshTokenHash },
+            data,
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                jobTitle: true,
+                bio: true,
+                avatarVersion: true,
+                createdAt: true,
+                updatedAt: true,
+            },
         });
+    }
+
+    async updatePasswordHash(id: string, passwordHash: string) {
+        await this.prisma.user.update({ where: { id }, data: { passwordHash } });
     }
 
     async create(data: Prisma.UserCreateInput) {

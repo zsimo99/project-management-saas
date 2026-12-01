@@ -133,6 +133,14 @@ function UserMenu({ user }: { user: AuthUser }) {
           id={panelId}
           className="absolute inset-x-2 bottom-full z-30 mb-1 rounded-xl border border-slate-200 bg-white p-1 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
         >
+          <Link
+            href="/settings"
+            onClick={() => setIsOpen(false)}
+            className={`flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium text-slate-700 hover:bg-slate-100 pointer-coarse:min-h-11 dark:text-zinc-200 dark:hover:bg-zinc-800 ${FOCUS}`}
+          >
+            <Icon name="settings" />
+            Account settings
+          </Link>
           <ThemePicker />
           <button
             type="button"
@@ -365,7 +373,9 @@ function Breadcrumb() {
       ? 'Messages'
       : pathname === '/projects'
         ? 'Projects'
-        : 'Dashboard';
+        : pathname === '/settings'
+          ? 'Account settings'
+          : 'Dashboard';
   return (
     <p className="truncate text-[13px] font-medium text-slate-900 dark:text-zinc-100">
       {title}

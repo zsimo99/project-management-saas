@@ -4,6 +4,7 @@ export const TASK_USER_SELECT = {
   id: true,
   name: true,
   email: true,
+  avatarVersion: true,
 } satisfies Prisma.UserSelect;
 
 export const TASK_INCLUDE = {
@@ -37,6 +38,7 @@ export type TaskUserSummary = {
   id: string;
   name: string;
   email: string;
+  avatarVersion?: string | null;
 };
 
 export type RawTaskWithRelations = {

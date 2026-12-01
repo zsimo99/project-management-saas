@@ -3,6 +3,7 @@ import {
   Subject,
   Observable,
   defer,
+  filter,
   interval,
   merge,
   of,
@@ -26,6 +27,7 @@ export interface ProjectViewer {
   id: string;
   name: string;
   email: string;
+  avatarVersion?: string | null;
 }
 
 interface ViewerEntry extends ProjectViewer {
@@ -78,6 +80,7 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 @Injectable()
 export class RealtimeService implements OnModuleDestroy {
   private readonly destroy$ = new Subject<void>();
+  private readonly endedSessions$ = new Subject<ReadonlySet<string>>();
   private readonly projectSubjects = new Map<
     string,
     Subject<ProjectRealtimeEvent>
@@ -112,6 +115,7 @@ export class RealtimeService implements OnModuleDestroy {
   streamProjectEvents(
     projectId: string,
     viewer: ProjectViewer,
+    sessionId: string,
   ): Observable<MessageEvent> {
     return defer(() => {
       this.addViewer(projectId, viewer);
@@ -144,6 +148,7 @@ export class RealtimeService implements OnModuleDestroy {
         heartbeat$,
       ).pipe(
         takeUntil(this.destroy$),
+        takeUntil(this.sessionEnded(sessionId)),
         map((event): MessageEvent => ({ data: event })),
         finalize(() => {
           this.removeViewer(projectId, viewer.id);
@@ -171,7 +176,10 @@ export class RealtimeService implements OnModuleDestroy {
   /**
    * Streams user-specific live notifications over SSE.
    */
-  streamUserNotifications(userId: string): Observable<MessageEvent> {
+  streamUserNotifications(
+    userId: string,
+    sessionId: string,
+  ): Observable<MessageEvent> {
     return defer(() => {
       this.incrementUserConnection(userId);
       const subject = this.getOrCreateUserSubject(userId);
@@ -196,6 +204,7 @@ export class RealtimeService implements OnModuleDestroy {
         heartbeat$,
       ).pipe(
         takeUntil(this.destroy$),
+        takeUntil(this.sessionEnded(sessionId)),
         map((event): MessageEvent => ({ data: event })),
         finalize(() => {
           this.decrementUserConnection(userId);
@@ -231,6 +240,17 @@ export class RealtimeService implements OnModuleDestroy {
     }
   }
 
+  /** Closes the live connections of signed-out devices. */
+  endSessions(sessionIds: string[]): void {
+    if (sessionIds.length > 0) {
+      this.endedSessions$.next(new Set(sessionIds));
+    }
+  }
+
+  private sessionEnded(sessionId: string) {
+    return this.endedSessions$.pipe(filter((ids) => ids.has(sessionId)));
+  }
+
   private getOrCreateProjectSubject(
     projectId: string,
   ): Subject<ProjectRealtimeEvent> {
@@ -254,6 +274,7 @@ export class RealtimeService implements OnModuleDestroy {
       existing.count += 1;
       existing.name = viewer.name;
       existing.email = viewer.email;
+      existing.avatarVersion = viewer.avatarVersion;
     } else {
       viewersMap.set(viewer.id, { ...viewer, count: 1 });
     }
@@ -302,11 +323,7 @@ export class RealtimeService implements OnModuleDestroy {
       return [];
     }
 
-    return Array.from(viewersMap.values()).map(({ id, name, email }) => ({
-      id,
-      name,
-      email,
-    }));
+    return Array.from(viewersMap.values()).map(({ count: _count, ...viewer }) => viewer);
   }
 
   private getOrCreateUserSubject(

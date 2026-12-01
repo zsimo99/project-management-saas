@@ -63,7 +63,9 @@ model User {
   email            String          @unique
   passwordHash     String
   name             String
-  refreshTokenHash String?
+  jobTitle         String?
+  bio              String?
+  avatarVersion    String? // Names the current photo in storage; changes with every upload
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   projects         Project[]       // Projects created by this user
@@ -76,10 +78,28 @@ model User {
   uploadedAttachments CommentAttachment[]
   taskActivities   TaskActivity[]
   notifications    Notification[]
+  sessions         Session[]
   messages         Message[]
   conversationReads ConversationRead[]
   directConversationsA Conversation[] @relation("DirectUserA")
   directConversationsB Conversation[] @relation("DirectUserB")
+}
+
+/// One signed-in browser or device. Only hashes of refresh tokens are stored.
+model Session {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash         String
+  previousTokenHash String? // Kept briefly, so two tabs refreshing at once is not treated as theft
+  rotatedAt         DateTime?
+  userAgent         String?
+  ipAddress         String?
+  lastUsedAt        DateTime  @default(now())
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Project {

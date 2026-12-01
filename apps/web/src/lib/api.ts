@@ -5,6 +5,7 @@ import type {
     ChatMessage,
     CommentAttachmentInput,
     Conversation,
+    DeviceSession,
     CreateGroupInput,
     CreateProjectInput,
     CreateTaskInput,
@@ -19,6 +20,7 @@ import type {
     PresignCommentAttachmentResponse,
     Project,
     ProjectMember,
+    RevokeSessionsInput,
     SearchResponse,
     Subtask,
     Task,
@@ -26,6 +28,7 @@ import type {
     TaskComment,
     UpdateGroupInput,
     UpdateMemberRoleInput,
+    UpdateProfileInput,
     UpdateProjectInput,
     UpdateTaskInput,
     UserSummary,
@@ -64,25 +67,44 @@ interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
     skipAuthRefresh?: boolean;
 }
 
+/** `failed` means the server could not be asked, so the user may still be signed in. */
+type RefreshResult = 'refreshed' | 'ended' | 'failed';
+
+/** Dispatched when the server no longer accepts this device, e.g. after a remote logout. */
+export const SESSION_ENDED_EVENT = 'app:session-ended';
+
+/** Refreshes one tab at a time: every tab shares the refresh cookie, and it is single-use. */
+async function withRefreshLock(task: () => Promise<RefreshResult>): Promise<RefreshResult> {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+        return navigator.locks.request('auth-refresh', task);
+    }
+    return task();
+}
+
 // Single shared promise so concurrent 401 responses trigger only ONE /auth/refresh
 // request, preventing race conditions with backend refresh token rotation.
-let activeRefreshPromise: Promise<boolean> | null = null;
+let activeRefreshPromise: Promise<RefreshResult> | null = null;
 
-async function refreshSession(): Promise<boolean> {
+async function refreshSession(): Promise<RefreshResult> {
     if (activeRefreshPromise) {
         return activeRefreshPromise;
     }
 
     activeRefreshPromise = (async () => {
         try {
-            const response = await fetch(new URL('/auth/refresh', API_BASE_URL), {
-                method: 'POST',
-                credentials: 'include',
-                signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+            return await withRefreshLock(async () => {
+                const response = await fetch(new URL('/auth/refresh', API_BASE_URL), {
+                    method: 'POST',
+                    credentials: 'include',
+                    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+                });
+                if (response.ok) {
+                    return 'refreshed';
+                }
+                return response.status === 401 ? 'ended' : 'failed';
             });
-            return response.ok;
         } catch {
-            return false;
+            return 'failed';
         } finally {
             activeRefreshPromise = null;
         }
@@ -210,8 +232,10 @@ export async function apiFetch<T>(
 
     if (shouldAttemptRefresh) {
         const refreshed = await refreshSession();
-        if (refreshed) {
+        if (refreshed === 'refreshed') {
             response = await executeRequest();
+        } else if (refreshed === 'ended') {
+            window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
         }
     }
 
@@ -226,6 +250,11 @@ export async function apiFetch<T>(
     }
 
     return (await response.json()) as T;
+}
+
+/** Address of a user's photo. It changes with every upload, so it can be cached for good. */
+export function avatarUrl(userId: string, version: string): string {
+    return `${API_BASE_URL}/users/${encodeURIComponent(userId)}/avatar/${encodeURIComponent(version)}`;
 }
 
 export const authApi = {
@@ -251,6 +280,38 @@ export const authApi = {
 
     me(signal?: AbortSignal) {
         return apiFetch<AuthUser>('/auth/me', { signal });
+    },
+
+    updateProfile(input: UpdateProfileInput) {
+        return apiFetch<AuthUser>('/auth/me', { method: 'PATCH', body: input });
+    },
+
+    updateAvatar(photo: Blob) {
+        const body = new FormData();
+        body.append('file', photo, 'photo.jpg');
+        return apiFetch<AuthUser>('/auth/me/avatar', { method: 'PUT', body });
+    },
+
+    removeAvatar() {
+        return apiFetch<AuthUser>('/auth/me/avatar', { method: 'DELETE' });
+    },
+
+    changePassword(input: { currentPassword: string; newPassword: string }) {
+        return apiFetch<{ revokedIds: string[] }>('/auth/change-password', {
+            method: 'POST',
+            body: input,
+        });
+    },
+
+    listSessions(signal?: AbortSignal) {
+        return apiFetch<DeviceSession[]>('/auth/sessions', { signal });
+    },
+
+    revokeSessions(input: RevokeSessionsInput) {
+        return apiFetch<{ revokedIds: string[]; signedOut: boolean }>(
+            '/auth/sessions/revoke',
+            { method: 'POST', body: input },
+        );
     },
 };
 

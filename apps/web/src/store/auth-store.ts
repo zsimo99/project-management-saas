@@ -16,6 +16,7 @@ interface AuthState {
     password: string;
   }) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  setUser: (user: AuthUser) => void;
   clearAuth: () => void;
 }
 
@@ -61,6 +62,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     } finally {
       set({ user: null, isLoading: false, hasInitialized: true });
     }
+  },
+
+  setUser: (user) => {
+    set({ user });
   },
 
   clearAuth: () => {

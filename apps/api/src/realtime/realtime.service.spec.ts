@@ -22,7 +22,7 @@ describe('RealtimeService', () => {
         id: 'user-1',
         name: 'Alice',
         email: 'alice@example.com',
-      })
+      }, 'session-a')
       .subscribe((msg: MessageEvent) => {
         events1.push(msg.data as ProjectRealtimeEvent);
       });
@@ -38,7 +38,7 @@ describe('RealtimeService', () => {
         id: 'user-2',
         name: 'Bob',
         email: 'bob@example.com',
-      })
+      }, 'session-b')
       .subscribe((msg: MessageEvent) => {
         events2.push(msg.data as ProjectRealtimeEvent);
       });
@@ -72,7 +72,7 @@ describe('RealtimeService', () => {
     const received: unknown[] = [];
     let completed = false;
 
-    service.streamUserNotifications('user-1').subscribe({
+    service.streamUserNotifications('user-1', 'session-a').subscribe({
       next: (msg) => received.push(msg.data),
       complete: () => {
         completed = true;
@@ -91,5 +91,30 @@ describe('RealtimeService', () => {
     service.onModuleDestroy();
     expect(completed).toBe(true);
   });
-});
 
+  it('closes only the streams of ended sessions, and updates presence', () => {
+    const open = new Set(['laptop', 'phone', 'project']);
+    const stream = (name: string, sessionId: string) =>
+      service.streamUserNotifications('user-1', sessionId).subscribe({
+        complete: () => open.delete(name),
+      });
+    stream('laptop', 'session-a');
+    const phone = stream('phone', 'session-b');
+    const viewers: number[] = [];
+    service
+      .streamProjectEvents('p', { id: 'u2', name: 'B', email: 'b@x.co' }, 'session-c')
+      .subscribe((msg) =>
+        viewers.push((msg.data as ProjectRealtimeEvent).viewers?.length ?? 0),
+      );
+    service
+      .streamProjectEvents('p', { id: 'u1', name: 'A', email: 'a@x.co' }, 'session-a')
+      .subscribe({ complete: () => open.delete('project') });
+
+    service.endSessions([]);
+    expect(open.size).toBe(3);
+    service.endSessions(['session-a']);
+    expect([...open]).toEqual(['phone']);
+    expect(viewers.at(-1)).toBe(1);
+    phone.unsubscribe();
+  });
+});

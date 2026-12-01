@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthGuard, AuthenticatedRequest } from './auth.guard.js';
+import type { SessionsRepository } from '../sessions.repository.js';
 import { JwtService } from '@nestjs/jwt';
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 
 describe('AuthGuard', () => {
   let guard: AuthGuard;
   let verifyAsyncMock: ReturnType<typeof vi.fn>;
+  let isActive: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     verifyAsyncMock = vi.fn();
@@ -13,7 +15,10 @@ describe('AuthGuard', () => {
       verifyAsync: verifyAsyncMock,
     } as unknown as JwtService;
 
-    guard = new AuthGuard(jwtService);
+    isActive = vi.fn().mockResolvedValue(true);
+    guard = new AuthGuard(jwtService, {
+      isActive,
+    } as unknown as SessionsRepository);
   });
 
   function createMockContext(
@@ -42,6 +47,7 @@ describe('AuthGuard', () => {
     verifyAsyncMock.mockResolvedValueOnce({
       sub: 'user-id-123',
       email: 'test@example.com',
+      sid: 'session-1',
     });
 
     const result = await guard.canActivate(context);
@@ -51,6 +57,7 @@ describe('AuthGuard', () => {
     expect(req.user).toEqual({
       id: 'user-id-123',
       email: 'test@example.com',
+      sessionId: 'session-1',
     });
   });
 
@@ -59,6 +66,7 @@ describe('AuthGuard', () => {
     verifyAsyncMock.mockResolvedValueOnce({
       sub: 'user-id-456',
       email: 'bearer@example.com',
+      sid: 'session-1',
     });
 
     const result = await guard.canActivate(context);
@@ -68,6 +76,7 @@ describe('AuthGuard', () => {
     expect(req.user).toEqual({
       id: 'user-id-456',
       email: 'bearer@example.com',
+      sessionId: 'session-1',
     });
   });
 
@@ -76,5 +85,30 @@ describe('AuthGuard', () => {
     verifyAsyncMock.mockRejectedValueOnce(new Error('jwt expired'));
 
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('rejects a valid token once its session has ended', async () => {
+    verifyAsyncMock.mockResolvedValue({ sub: 'user-1', email: 'a@b.co', sid: 's1' });
+    isActive.mockResolvedValue(false);
+    await expect(
+      guard.canActivate(createMockContext({ accessToken: 't' })),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(isActive).toHaveBeenCalledWith('s1', 'user-1');
+  });
+
+  it('rejects tokens without a session', async () => {
+    verifyAsyncMock.mockResolvedValue({ sub: 'user-1', email: 'a@b.co' });
+    await expect(
+      guard.canActivate(createMockContext({ accessToken: 't' })),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(isActive).not.toHaveBeenCalled();
+  });
+
+  it('does not report a database failure as signed out', async () => {
+    verifyAsyncMock.mockResolvedValue({ sub: 'user-1', email: 'a@b.co', sid: 's1' });
+    isActive.mockRejectedValue(new Error('database down'));
+    await expect(
+      guard.canActivate(createMockContext({ accessToken: 't' })),
+    ).rejects.toThrow('database down');
   });
 });

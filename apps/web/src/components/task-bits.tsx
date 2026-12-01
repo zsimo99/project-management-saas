@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+import { avatarUrl } from '@/lib/api';
 import { formatDueDate, formatShortDueDate, isTaskOverdue } from '@/lib/date';
 import { TASK_PRIORITY_META, TASK_STATUS_META } from '@/lib/permissions';
 import type { Label, Task, TaskPriority, TaskStatus, UserSummary } from '@/lib/types';
@@ -12,6 +16,7 @@ const AVATAR_SIZES = {
   xs: 'h-5 w-5 text-[9px]',
   sm: 'h-6 w-6 text-[10px]',
   md: 'h-8 w-8 text-xs',
+  lg: 'h-16 w-16 text-xl',
 } as const;
 
 export function Avatar({
@@ -19,16 +24,31 @@ export function Avatar({
   size = 'sm',
   className = '',
 }: {
-  user: Pick<UserSummary, 'id' | 'name' | 'email'>;
+  user: Pick<UserSummary, 'id' | 'name' | 'email' | 'avatarVersion'>;
   size?: keyof typeof AVATAR_SIZES;
   className?: string;
 }) {
+  const [failedVersion, setFailedVersion] = useState<string | null>(null);
+  const version = user.avatarVersion;
+
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${AVATAR_SIZES[size]} ${getAvatarToneClass(user.email)} ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${AVATAR_SIZES[size]} ${getAvatarToneClass(user.email)} ${className}`}
     >
       {getInitials(user.name, user.email)}
+      {version && version !== failedVersion ? (
+        // Covers the initials, which show again if the photo cannot load
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={version}
+          src={avatarUrl(user.id, version)}
+          alt=""
+          decoding="async"
+          onError={() => setFailedVersion(version)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
     </span>
   );
 }

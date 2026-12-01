@@ -83,13 +83,13 @@ const hoursAgo = (h: number) => new Date(now - h * HOUR);
 // People
 // ---------------------------------------------------------------------------
 const PEOPLE = {
-  demo: { email: DEMO_EMAIL, name: 'Alex Morgan' },
-  sara: { email: 'sara.chen@example.com', name: 'Sara Chen' },
-  omar: { email: 'omar.haddad@example.com', name: 'Omar Haddad' },
-  lina: { email: 'lina.petrova@example.com', name: 'Lina Petrova' },
-  jamal: { email: 'jamal.okafor@example.com', name: 'Jamal Okafor' },
-  emma: { email: 'emma.laurent@example.com', name: 'Emma Laurent' },
-  noah: { email: 'noah.kim@example.com', name: 'Noah Kim' },
+  demo: { email: DEMO_EMAIL, name: 'Alex Morgan', jobTitle: 'Product Lead', bio: 'Keeps the roadmap honest and the standups short.' },
+  sara: { email: 'sara.chen@example.com', name: 'Sara Chen', jobTitle: 'Engineering Manager', bio: 'Performance, accessibility and good release notes.' },
+  omar: { email: 'omar.haddad@example.com', name: 'Omar Haddad', jobTitle: 'Backend Engineer', bio: 'APIs, queues and anything with a migration.' },
+  lina: { email: 'lina.petrova@example.com', name: 'Lina Petrova', jobTitle: 'Product Designer', bio: 'Design systems, from tokens to motion.' },
+  jamal: { email: 'jamal.okafor@example.com', name: 'Jamal Okafor', jobTitle: 'Frontend Engineer', bio: 'React, CSS and the occasional animation.' },
+  emma: { email: 'emma.laurent@example.com', name: 'Emma Laurent', jobTitle: 'Marketing Lead', bio: 'Launches, newsletters and webinars.' },
+  noah: { email: 'noah.kim@example.com', name: 'Noah Kim', jobTitle: 'Mobile Engineer', bio: 'iOS and Android, offline first.' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -571,7 +571,7 @@ async function main() {
   const users = {} as Record<Person, string>;
   for (const [key, person] of Object.entries(PEOPLE) as Array<[Person, (typeof PEOPLE)[Person]]>) {
     const user = await prisma.user.create({
-      data: { email: person.email, name: person.name, passwordHash },
+      data: { ...person, passwordHash },
     });
     users[key] = user.id;
   }

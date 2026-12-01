@@ -3,7 +3,12 @@ import { ConversationType, Prisma } from '../generated/prisma/client.js';
 import type { AttachmentInput } from '../storage/attachment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const USER_SELECT = { id: true, name: true, email: true } as const;
+const USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  avatarVersion: true,
+} as const;
 
 const CONVERSATION_INCLUDE = {
   project: { select: { id: true, name: true } },

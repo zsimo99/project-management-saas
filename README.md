@@ -38,7 +38,10 @@ Designed with clean layered backend architecture (`Controller → Service → Re
 - **S3 Comment Attachments**: Upload images (with clipboard paste `Ctrl+V` and inline previews) and documents directly to S3-compatible storage (`pgsty/silo` / MinIO locally, AWS S3 / Cloudflare R2 in production) via short-lived presigned PUT/GET URLs.
 
 ### Security & Access Control
-- **Cookie-Based JWT Auth & Token Rotation**: Short-lived access tokens + hashed `HttpOnly` refresh tokens (`SameSite=Lax`) rotated on `/auth/refresh` and revoked on `/auth/logout`.
+- **Cookie-Based JWT Auth & Token Rotation**: Short-lived access tokens + single-use `HttpOnly` refresh tokens (`SameSite=Lax`). Each device has its own session, stored as a SHA-256 hash, rotated on `/auth/refresh` and revoked on `/auth/logout`. Reusing a replaced token ends that session; a 10-second grace period lets several tabs refresh at once. Every request checks that its session is still active.
+- **Profile & Device Management (`/settings`)**: Edit your name, job title, bio and photo, see signed-in devices with browser, IP address and estimated location, and log out selected, all other or all devices. Remote logout takes effect immediately, including open live connections. Set `TRUST_PROXY` when the API runs behind a reverse proxy. IP locations come from a bundled database (no external calls): this product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com.
+- **Passwords & Sign-In Limits**: Changing the password logs out every other device. Failed sign-ins are limited per account and network (5 per 15 minutes), with wider limits per network and per account, plus limits on sign-up and password changes. Counters are kept in memory, so several API servers would need a shared store such as Redis.
+- **Profile Photos**: Cropped and resized in the browser, checked and stripped of metadata on the server (JPEG, 512 KB), and served from unguessable, cacheable links.
 - **Granular Project RBAC**:
 
 | Permission | `OWNER` | `ADMIN` | `MEMBER` | `VIEWER` |
@@ -73,8 +76,9 @@ apps/
 │   ├── prisma/                  # Prisma 7 schema & migrations
 │   ├── test/                    # Supertest E2E suites against PostgreSQL
 │   └── src/
-│       ├── auth/                # Register, login, HttpOnly cookie rotation, AuthGuard
-│       ├── users/               # User persistence
+│       ├── auth/                # Register, login, sessions, HttpOnly cookie rotation, AuthGuard
+│       ├── users/               # User persistence, profile photos
+│       ├── rate-limit/          # Attempt limits for sign-in, sign-up and password changes
 │       ├── projects/            # Projects, members, ProjectPermissionsGuard & RBAC
 │       ├── groups/              # Project Member Groups CRUD
 │       ├── tasks/               # Tasks, subtasks, comments, attachments, activity log

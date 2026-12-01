@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useAuthStore } from '@/store/auth-store';
+import { SESSION_ENDED_EVENT } from '@/lib/api';
 import { ensureTemporal } from '@/lib/date';
 
 /**
@@ -14,7 +15,11 @@ export function AuthInitializer() {
     void ensureTemporal();
     void useAuthStore.getState().initAuth(controller.signal);
 
+    const handleSessionEnded = () => useAuthStore.getState().clearAuth();
+    window.addEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
+
     return () => {
+      window.removeEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
       controller.abort();
     };
   }, []);

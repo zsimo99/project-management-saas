@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "jobTitle" TEXT,
+ADD COLUMN "bio" TEXT;
+
+-- AlterTable
+ALTER TABLE "Session" ADD COLUMN "userAgent" TEXT,
+ADD COLUMN "ipAddress" TEXT,
+ADD COLUMN "lastUsedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

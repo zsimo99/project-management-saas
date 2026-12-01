@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { SessionsRepository } from './sessions.repository.js';
+import { AvatarsService } from '../users/avatars.service.js';
+import { SessionsService } from './sessions.service.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import { JwtService } from '@nestjs/jwt';
 
@@ -29,6 +32,9 @@ describe('AuthController', () => {
           },
         },
         AuthGuard,
+        { provide: SessionsService, useValue: {} },
+        { provide: AvatarsService, useValue: {} },
+        { provide: SessionsRepository, useValue: {} },
       ],
     }).compile();
 

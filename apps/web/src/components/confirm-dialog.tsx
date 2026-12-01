@@ -9,6 +9,7 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  busyLabel?: string;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -18,6 +19,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  busyLabel = 'Deleting...',
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -87,7 +89,7 @@ export function ConfirmDialog({
             className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isConfirming ? <SpinnerIcon /> : null}
-            <span>{isConfirming ? 'Deleting...' : confirmLabel}</span>
+            <span>{isConfirming ? busyLabel : confirmLabel}</span>
           </button>
         </div>
       </div>

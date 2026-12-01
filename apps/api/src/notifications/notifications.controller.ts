@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { NotificationsService } from './notifications.service.js';
-import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AuthGuard, type AuthenticatedUser } from '../auth/guards/auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 
@@ -44,8 +44,8 @@ export class NotificationsController {
    * Streams live notifications and heartbeats for the logged-in user.
    */
   @Sse('stream')
-  stream(@CurrentUser('id') userId: string): Observable<MessageEvent> {
-    return this.realtimeService.streamUserNotifications(userId);
+  stream(@CurrentUser() user: AuthenticatedUser): Observable<MessageEvent> {
+    return this.realtimeService.streamUserNotifications(user.id, user.sessionId);
   }
 
   /**

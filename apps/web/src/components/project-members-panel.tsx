@@ -295,8 +295,16 @@ export function ProjectMembersPanel({
                       ) : null}
                     </p>
                     <p className="truncate text-xs text-slate-600 dark:text-zinc-400">
+                      {member.user.jobTitle ? (
+                        <span>{member.user.jobTitle}, </span>
+                      ) : null}
                       {member.user.email}
                     </p>
+                    {member.user.bio ? (
+                      <p className="mt-1 max-w-prose text-xs text-slate-600 dark:text-zinc-400">
+                        {member.user.bio}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 

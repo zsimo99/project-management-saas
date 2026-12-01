@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { SessionsRepository } from '../sessions.repository.js';
 
 /**
  * Shape of the user payload attached to the request after successful JWT verification.
@@ -13,6 +14,7 @@ import type { Request } from 'express';
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  sessionId: string;
 }
 
 /**
@@ -30,7 +32,10 @@ export interface AuthenticatedRequest extends Request {
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) { }
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly sessionsRepository: SessionsRepository,
+  ) { }
 
   /**
    * Main guard method called automatically by NestJS on every request to a protected route.
@@ -50,28 +55,36 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Authentication token missing');
     }
 
+    let payload: { sub: string; email: string; sid?: string };
     try {
       // 3. Verify the token signature and expiration date using our secret
-      const payload = await this.jwtService.verifyAsync<{
-        sub: string;
-        email: string;
-      }>(token, {
+      payload = await this.jwtService.verifyAsync(token, {
         secret: process.env.JWT_ACCESS_SECRET,
       });
-
-      // 4. Attach the decoded user data ({ id, email }) to the request object.
-      //    This makes the user available to all downstream controllers and the @CurrentUser() decorator.
-      (request as unknown as AuthenticatedRequest).user = {
-        id: payload.sub,
-        email: payload.email,
-      };
-
-      // 5. Return true -> Allow the request to proceed to the controller handler!
-      return true;
     } catch {
       // Thrown if the token is expired, has an invalid signature, or was tampered with
       throw new UnauthorizedException('Invalid or expired authentication token');
     }
+
+    // 4. Check that the device is still signed in, so logging it out takes effect at once
+    //    instead of when the token expires. Costs one primary-key lookup per request.
+    if (
+      !payload.sid ||
+      !(await this.sessionsRepository.isActive(payload.sid, payload.sub))
+    ) {
+      throw new UnauthorizedException('Session ended');
+    }
+
+    // 5. Attach the decoded user data to the request object.
+    //    This makes the user available to all downstream controllers and the @CurrentUser() decorator.
+    (request as unknown as AuthenticatedRequest).user = {
+      id: payload.sub,
+      email: payload.email,
+      sessionId: payload.sid,
+    };
+
+    // 6. Return true -> Allow the request to proceed to the controller handler!
+    return true;
   }
 
   /**

@@ -38,7 +38,8 @@ export class RealtimeController {
       id: user.id,
       name: dbUser?.name ?? user.email,
       email: dbUser?.email ?? user.email,
-    });
+      avatarVersion: dbUser?.avatarVersion ?? null,
+    }, user.sessionId);
   }
 }
 

@@ -2,6 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma, ProjectRole } from '../generated/prisma/client.js';
 
+const MEMBER_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  jobTitle: true,
+  bio: true,
+  avatarVersion: true,
+} as const;
+
 @Injectable()
 export class ProjectsRepository {
   constructor(private readonly prisma: PrismaService) { }
@@ -109,7 +118,7 @@ export class ProjectsRepository {
       where: { projectId },
       include: {
         user: {
-          select: { id: true, name: true, email: true },
+          select: MEMBER_USER_SELECT,
         },
       },
       orderBy: { createdAt: 'asc' },
@@ -128,7 +137,7 @@ export class ProjectsRepository {
       },
       include: {
         user: {
-          select: { id: true, name: true, email: true },
+          select: MEMBER_USER_SELECT,
         },
       },
     });
@@ -143,7 +152,7 @@ export class ProjectsRepository {
       data: { role },
       include: {
         user: {
-          select: { id: true, name: true, email: true },
+          select: MEMBER_USER_SELECT,
         },
       },
     });
