@@ -700,12 +700,23 @@ export class TasksService {
         throw new BadRequestException('Invalid attachment storage key');
       }
       if (this.storageService?.isConfigured()) {
-        const exists = await this.storageService.verifyObjectExists(
+        const stored = await this.storageService.getObjectMetadata(
           att.storageKey,
         );
-        if (!exists) {
+        if (!stored) {
           throw new BadRequestException(
             `Uploaded attachment not found in storage: ${att.fileName}`,
+          );
+        }
+        // The declared size was range-checked above, so matching it also enforces the limit.
+        if (stored.size !== att.size) {
+          throw new BadRequestException(
+            `Uploaded attachment size does not match: ${att.fileName}`,
+          );
+        }
+        if (stored.contentType !== att.mimeType) {
+          throw new BadRequestException(
+            `Uploaded attachment type does not match: ${att.fileName}`,
           );
         }
       }

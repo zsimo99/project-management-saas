@@ -31,6 +31,11 @@ const INLINE_MIME_TYPES = new Set([
 const DEFAULT_UPLOAD_TTL_SECONDS = 300; // 5 minutes
 const DEFAULT_DOWNLOAD_TTL_SECONDS = 900; // 15 minutes
 
+export interface StoredObjectMetadata {
+  size: number;
+  contentType: string;
+}
+
 export interface PresignedUploadResult {
   uploadUrl: string;
   storageKey: string;
@@ -178,24 +183,29 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   // =========================================================================
 
   /**
-   * Checks whether an object exists in S3 (used before saving a comment attachment in DB).
+   * Reads the real size and content type of a stored object, or `null` if it does not exist.
+   * Used before saving a comment attachment, because client-declared values cannot be trusted.
    */
-  async verifyObjectExists(key: string): Promise<boolean> {
+  async getObjectMetadata(key: string): Promise<StoredObjectMetadata | null> {
     if (!this.client || !this.isConfigured()) {
-      return false;
+      return null;
     }
 
     try {
-      await this.client.send(
+      const head = await this.client.send(
         new HeadObjectCommand({
           Bucket: this.bucket,
           Key: key,
         }),
       );
-      return true;
+      return {
+        size: head.ContentLength ?? 0,
+        // Drop parameters such as "; charset=utf-8"
+        contentType: (head.ContentType ?? '').split(';')[0].trim().toLowerCase(),
+      };
     } catch (error: unknown) {
       if (this.isNotFoundError(error)) {
-        return false;
+        return null;
       }
       throw error;
     }

@@ -86,8 +86,8 @@ describe('StorageService', () => {
     ).toBeNull();
 
     expect(
-      await service.verifyObjectExists('projects/p1/tasks/t1/comments/a.png'),
-    ).toBe(false);
+      await service.getObjectMetadata('projects/p1/tasks/t1/comments/a.png'),
+    ).toBeNull();
 
     await expect(
       service.deleteObject('projects/p1/tasks/t1/comments/a.png'),
@@ -168,18 +168,24 @@ describe('StorageService', () => {
     );
   });
 
-  it('verifies object existence and ignores deleteObject errors', async () => {
+  it('reads object metadata and ignores deleteObject errors', async () => {
     setConfiguredEnv();
     const service = new StorageService();
 
-    sendMock.mockResolvedValueOnce({});
-    expect(await service.verifyObjectExists('key-1')).toBe(true);
+    sendMock.mockResolvedValueOnce({
+      ContentLength: 42,
+      ContentType: 'text/plain; charset=utf-8',
+    });
+    expect(await service.getObjectMetadata('key-1')).toEqual({
+      size: 42,
+      contentType: 'text/plain',
+    });
 
     sendMock.mockRejectedValueOnce({
       name: 'NotFound',
       $metadata: { httpStatusCode: 404 },
     });
-    expect(await service.verifyObjectExists('key-missing')).toBe(false);
+    expect(await service.getObjectMetadata('key-missing')).toBeNull();
 
     sendMock.mockRejectedValueOnce(new Error('S3 delete error'));
     await expect(service.deleteObject('key-1')).resolves.toBeUndefined();

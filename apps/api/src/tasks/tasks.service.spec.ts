@@ -48,7 +48,7 @@ describe('TasksService', () => {
   let isConfiguredMock: ReturnType<typeof vi.fn>;
   let createPresignedUploadUrlMock: ReturnType<typeof vi.fn>;
   let createPresignedDownloadUrlMock: ReturnType<typeof vi.fn>;
-  let verifyObjectExistsMock: ReturnType<typeof vi.fn>;
+  let getObjectMetadataMock: ReturnType<typeof vi.fn>;
   let deleteObjectMock: ReturnType<typeof vi.fn>;
 
   const mockTask = {
@@ -107,7 +107,9 @@ describe('TasksService', () => {
     isConfiguredMock = vi.fn().mockReturnValue(true);
     createPresignedUploadUrlMock = vi.fn();
     createPresignedDownloadUrlMock = vi.fn().mockResolvedValue('https://s3.local/download');
-    verifyObjectExistsMock = vi.fn().mockResolvedValue(true);
+    getObjectMetadataMock = vi
+      .fn()
+      .mockResolvedValue({ size: 100, contentType: 'image/png' });
     deleteObjectMock = vi.fn().mockResolvedValue(undefined);
 
     const tasksRepository = {
@@ -150,7 +152,7 @@ describe('TasksService', () => {
       isConfigured: isConfiguredMock,
       createPresignedUploadUrl: createPresignedUploadUrlMock,
       createPresignedDownloadUrl: createPresignedDownloadUrlMock,
-      verifyObjectExists: verifyObjectExistsMock,
+      getObjectMetadata: getObjectMetadataMock,
       deleteObject: deleteObjectMock,
     } as unknown as StorageService;
 
@@ -794,7 +796,7 @@ describe('TasksService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
 
-      verifyObjectExistsMock.mockResolvedValueOnce(false);
+      getObjectMetadataMock.mockResolvedValueOnce(null);
       await expect(
         service.createComment('proj-1', 'task-1', 'user-2', {
           attachments: [
@@ -810,7 +812,6 @@ describe('TasksService', () => {
 
       const attKey = 'projects/proj-1/tasks/task-1/comments/1-photo.png';
       const now = new Date();
-      verifyObjectExistsMock.mockResolvedValueOnce(true);
       createCommentMock.mockResolvedValueOnce({
         ...mockComment,
         content: '',
@@ -850,6 +851,46 @@ describe('TasksService', () => {
         },
       ]);
     });
+
+    it.each([
+      [
+        'larger than the 10 MB limit',
+        { size: 50 * 1024 * 1024, contentType: 'image/png' },
+        'size does not match',
+      ],
+      [
+        'smaller than declared',
+        { size: 99, contentType: 'image/png' },
+        'size does not match',
+      ],
+      [
+        'a different type than declared',
+        { size: 100, contentType: 'text/html' },
+        'type does not match',
+      ],
+    ])(
+      'should reject an uploaded file that is %s without saving or deleting anything',
+      async (_case, stored, message) => {
+        findByIdMock.mockResolvedValue(mockTask);
+        getObjectMetadataMock.mockResolvedValueOnce(stored);
+
+        await expect(
+          service.createComment('proj-1', 'task-1', 'user-2', {
+            attachments: [
+              {
+                fileName: 'photo.png',
+                mimeType: 'image/png',
+                size: 100,
+                storageKey: 'projects/proj-1/tasks/task-1/comments/1-photo.png',
+              },
+            ],
+          }),
+        ).rejects.toThrow(message);
+
+        expect(createCommentMock).not.toHaveBeenCalled();
+        expect(deleteObjectMock).not.toHaveBeenCalled();
+      },
+    );
 
     it('should delete S3 objects when deleting a comment with attachments', async () => {
       findByIdMock.mockResolvedValueOnce(mockTask);
